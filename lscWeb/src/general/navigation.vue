@@ -2,7 +2,7 @@
 <template>
   <div class="navigation">
     <div class="logo">
-        <img src="../assets/navigation/logo.png">
+        <img src="../assets/navigation/img/logo.png">
         <span>法意智核</span>
     </div>
   </div>
@@ -10,13 +10,10 @@
 <style scoped>
     .navigation {
         display: flex;
+        align-items: center;
         background-color: #f5f5f5;
-
-        width: 100vw;
         height: 72px;
         padding: 0 77px 0 77px;
-
-        align-items: center;
     }
 
     .logo {

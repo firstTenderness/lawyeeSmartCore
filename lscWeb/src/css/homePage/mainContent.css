@@ -1,0 +1,58 @@
+/* 主要内容区域 */
+.main-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 53px 0 96px 0;
+
+    background: linear-gradient(180deg, #D8F6FF 0%, #FFFFFF 100%);
+}
+
+.feature-title {
+    width: 784px;
+    height: 240px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+}
+
+.feature-title .headline {
+    width: 441px;
+    height: 147px;
+
+    margin-bottom: 53px;
+
+}
+
+.feature-title .subheading {
+    width: 784px;
+    height: 40px;
+    text-shadow: 0 0 10px #6EE2F2, 0 0 20px #6EE2F2, 0 0 30px #6EE2F2;
+    text-align: center;
+    font-size: 32px;
+    line-height: 40px;
+    color: #fff;
+}
+
+.feature-item {
+    width: 100%;
+    margin-top: 84px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.feature-card-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: 60px;
+}
+
+.feature-card-item {
+    padding: 0;
+    margin: 0;
+}

@@ -1,0 +1,116 @@
+/* 页脚样式 */
+.footer-bar {
+    height: 460px;
+    background-color: #f8f9fa;
+    border-top: 1px solid #e9ecef;
+    display: flex;
+    align-items: center;
+    padding: 0 100px;
+    box-sizing: border-box;
+    font-size: 16px;
+    color: #666666;
+}
+
+/* 页脚左侧品牌 */
+.footer-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    width:771px;
+    
+}
+
+/* 品牌图标 */
+.brand-icon img{
+    width: 54px;
+    
+}
+
+/* 品牌名称 */
+.brand-name {
+    font-size: 48px;
+    font-weight: bold;
+    color: #333333;
+}
+
+/* 分隔线 */
+.footer-divider {
+    width: 3px;
+    height: 335px;
+    background-color: #e9ecef;
+}
+
+/* 页脚右侧内容 */
+.footer-right {
+    display: flex;
+    gap: 100px;
+
+    margin-left: 100px;
+    height:100%;
+}
+
+/* 联系我们和友情链接共用样式 */
+.footer-section {
+    
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* 标题 */
+.section-title {
+    font-size: 40px;
+    font-weight: bold;
+    color: #333333;
+    margin-bottom: 10px;
+}
+
+/* 联系信息 */
+.contact-info {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* 联系项 */
+.contact-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* 微信二维码 */
+.wechat-qr {
+    width: 80px;
+    height: 80px;
+    background-color: #ffffff;
+    border: 1px solid #e9ecef;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    margin-left: 10px;
+}
+
+/* 友情链接列表 */
+.links-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* 友情链接 */
+.link-item a {
+    color: #666666;
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+/* 链接悬停效果 */
+.link-item a:hover {
+    color: #6EE2F2;
+}

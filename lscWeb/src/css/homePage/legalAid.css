@@ -1,0 +1,236 @@
+/* 法律援助 */
+.legal-aid-section {
+    padding: 89px 0;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(0deg, #D8F6FF 0%, #FFFFFF 100%);
+
+
+}
+
+/* 背景装饰 */
+
+.legal-aid-content {
+    margin: 0 auto;
+    position: relative;
+}
+
+.background {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.background-left {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+}
+
+.background-right {
+    position: absolute;
+    top: 0;
+    right: 0;
+
+}
+
+/* 标题 */
+.legal-aid-title {
+    text-align: center;
+    margin-bottom: 60px;
+}
+
+/* 案例故事库 */
+.case-story-library {
+    width: 376px;
+    height: 569px;
+
+    padding: 30px;
+    margin: 0 auto;
+
+    background-color: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 4px 20px rgba(145, 141, 141, 0.7);
+
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+
+    box-sizing: border-box;
+}
+
+.case-story-library h3 {
+    font-size: 36px;
+    font-weight: bold;
+    color: #333333;
+    margin-bottom: 25px;
+}
+
+.legal-aid-section .case-images {
+    width: 330px;
+    display: grid;
+    grid-template-areas:
+        "img1 img1"
+        "img2 img3"
+        "img4 img4";
+    gap: 9px 6px;
+}
+
+.legal-aid-section .case-images .case-img {
+    width: 100%;
+    height: 123px;
+    border-radius: 20px;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.legal-aid-section .case-images .case-img:nth-child(1) {
+    grid-area: img1;
+}
+
+.legal-aid-section .case-images .case-img:nth-child(2) {
+    grid-area: img2;
+}
+
+.legal-aid-section .case-images .case-img:nth-child(3) {
+    grid-area: img3;
+}
+
+.legal-aid-section .case-images .case-img:nth-child(4) {
+    grid-area: img4;
+}
+
+
+.aid-cards-container {
+    width: 1352px;
+    height: 400px;
+
+    top: 270px;
+    left: 50%;
+    transform: translate(-50%, 0);
+
+    position: absolute;
+}
+
+/* 卡片样式 */
+.aid-card {
+    width: 445px;
+    height: 190px;
+    background-color: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 4px 20px rgba(145, 141, 141, 0.7);
+    padding: 30px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    
+    position: absolute;
+}
+
+/* 卡片定位 */
+.aid-card:nth-child(1) {
+    top: 0px;
+    left: 0;
+}
+
+.aid-card:nth-child(2) {
+    bottom: 0;
+    left: 20px;
+}
+
+.aid-card:nth-child(3) {
+    top: 0;
+    right: 0;
+}
+
+.aid-card:nth-child(4) {
+    bottom: 0;
+    right: 20px;
+}
+
+
+/* 第一个卡片的特殊样式 */
+.aid-card:nth-child(1) h4{
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 36px;
+    font-weight: 40px;
+    color: #333333;
+    text-align: center;
+}
+.aid-card:nth-child(1) .card-icon {
+    margin-right: 30px;
+}
+
+.aid-card:nth-child(1) .card-icon img {
+    width: 97px;
+}
+
+
+
+.card-radio {
+    width: 100%;
+    margin-right: 20px;
+    margin-bottom: 29px;
+    margin-top: 10px;
+    
+}
+
+/* 单选圆圈样式 */
+.radio-circle {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    margin-left: 51px;
+    border: 5px solid #0435FF;
+    border-radius: 50%;
+    background-color: #ffffff;
+}
+
+.aid-card:nth-child(2),
+.aid-card:nth-child(3),
+.aid-card:nth-child(4){
+    flex-direction: column;
+}
+
+/* 非AI卡片的描述文字为蓝色 */
+.aid-card:nth-child(2) .card-content p,
+.aid-card:nth-child(3) .card-content p,
+.aid-card:nth-child(4) .card-content p {
+    color: #757575;
+}
+
+/* 卡片内容 */
+.card-radio span {
+    font-size: 36px;
+    font-weight: bold;
+    color: #333333;
+    margin: 0 0 10px 36px;
+    line-height: 40px;
+}
+
+.card-content p {
+    font-size: 32px;
+    color: #666666;
+    margin: 0;
+    line-height: 40px;
+}
+
+
+.aid-card:nth-child(1) .card-content p {
+    background-color: #3C59FF;
+    color: #ffffff;
+    padding: 10px 20px;
+    border-radius: 25px;
+    display: inline-block;
+    line-height: 40px;
+}
