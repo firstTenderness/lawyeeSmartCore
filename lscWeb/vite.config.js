@@ -15,4 +15,9 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+   server: {
+     allowedHosts: [
+      'rund.free.idcfengye.com' // 把被拦截的主机名加进来
+     ]
+  }
 })
