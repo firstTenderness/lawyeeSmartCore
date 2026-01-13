@@ -1,9 +1,10 @@
 /* 主要内容区域 */
-.main-content {
+.feature-section {
+    height: 900px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 53px 0 96px 0;
+    padding: 130px 0 96px 0;
 
     background: linear-gradient(180deg, #D8F6FF 0%, #FFFFFF 100%);
 }
@@ -21,7 +22,10 @@
 .feature-title .headline {
     width: 441px;
     height: 147px;
-
+    text-align: center;
+    font-size: 64px;
+    font-weight: bold;
+    line-height: 147px;
     margin-bottom: 53px;
 
 }

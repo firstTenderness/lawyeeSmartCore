@@ -131,11 +131,22 @@
     ];
 </script>
 <template>
-    <!-- 首页主要内容 -->
-    <div class="main-content">
+    <!-- 首页板块 -->
+    <div class="hero" >
+        <div class="hero-content">
+            <div class="hero-text">
+                <h1 class="hero-title">法意智核</h1>
+                <p class="hero-subtitle">口袋里的公益律师—用AI为你说话，用法律为你撑腰</p>
+                <button class="hero-button">立即体验</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心功能内容 -->
+    <div class="feature-section" id="feature-section">
         <div class="feature-title">
             <div class="headline">
-                <img src="../assets/homePage/img/mainContent/headline.png" alt="法意智核">
+                法意智核
             </div>
             <div class="subheading">
                 让法律维权像聊天一样简单—AI赋能每个人的权益保护
@@ -158,8 +169,44 @@
         </div>
     </div>
 
+    <!-- 功能特点 -->
+    <div class="feature-advantages">
+        <div class="advantages-content">
+            <h2 class="advantages-title">功能特点</h2>
+            
+            <div class="advantages-cards">
+                <div class="advantage-card">
+                    <div class="card-title">
+                        <img src="../assets/homePage/img/featureAdvantages/1.png" alt="零门槛操作">
+                        <span>零门槛操作</span>
+                    </div>
+                    <p class="card-subtitle">网页即开即用</p>
+                    <p class="card-description">无需安装APP，支持方言语音交互</p>
+                </div>
+                
+                <div class="advantage-card">
+                    <div class="card-title">
+                        <img src="../assets/homePage/img/featureAdvantages/2.png" alt="公益免费">
+                        <span>公益免费</span>
+                    </div>
+                    <p class="card-subtitle">核心功能完全免费</p>
+                    <p class="card-description">真正为基层务工者提供普惠法律服务</p>
+                </div>
+                
+                <div class="advantage-card">
+                    <div class="card-title">
+                        <img src="../assets/homePage/img/featureAdvantages/3.png" alt="精准适配">
+                        <span>精准适配</span>
+                    </div>
+                    <p class="card-subtitle">针对劳动合同、欠薪维权等</p>
+                    <p class="card-description">高频场景深度优化，拒绝冗余功能</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 法律援助服务 -->
-    <div class="legal-aid-section">
+    <div class="legal-aid-section" id="legal-aid-section">
         <div class="background">
             <img src="../assets/homePage/img/lehalAid/back-L.png" class="background-left">
             <img src="../assets/homePage/img/lehalAid/back-R.png" class="background-right">
@@ -255,8 +302,9 @@
         </div>
     </div>
     
+    
     <!-- 页脚推广栏 -->
-    <div class="footer-promotion-bar">
+    <div class="footer-promotion-bar" id="footer-promotion-bar">
         <div class="promotion-text">
             <h2 class="promotion-title">法意智核</h2>
             <p class="promotion-subtitle">让维权不再困难</p>
@@ -316,7 +364,9 @@
 
 
 <style scoped>
-    @import '../css/homePage/mainContent.css';
+    @import '../css/homePage/hero.css';
+    @import '../css/homePage/feature.css';
+    @import '../css/homePage/featureAdvantages.css';
     @import '../css/homePage/legalAid.css';
     @import '../css/homePage/caseConsultPanel.css';
     @import '../css/homePage/footerPromotion.css';
@@ -325,6 +375,10 @@
 
 
 <style scoped>
+    p{
+        margin: 0;
+        padding: 0;
+    }
     li{
         list-style: none;
     }
