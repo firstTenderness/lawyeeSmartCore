@@ -1,9 +1,28 @@
 {
 	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+		
 		{
-			"path": "pages/index/index",
+			"path": "pages/home/home",
 			"style": {
-				"navigationBarTitleText": "uni-app"
+				"navigationBarTitleText": ""
+			}
+		},
+		{
+			"path": "pages/tools/tools",
+			"style": {
+				"navigationBarTitleText": ""
+			}
+		},
+		{
+			"path": "pages/records/records",
+			"style": {
+				"navigationBarTitleText": ""
+			}
+		},
+		{
+			"path": "pages/my/my",
+			"style": {
+				"navigationBarTitleText": ""
 			}
 		}
 	],
@@ -13,5 +32,35 @@
 		"navigationBarBackgroundColor": "#F8F8F8",
 		"backgroundColor": "#F8F8F8"
 	},
-	"uniIdRouter": {}
+	"uniIdRouter": {},
+	/* tarBar 组件，底部换页导航栏 */
+	"tabBar": {
+		"selectedColor": "0088FF",
+		"list":[
+			{
+				"pagePath": "pages/home/home",
+				"text": "首页",
+				"iconPath": "/static/tab_icons/Home.png",
+				"selectedIconPath": "/static/tab_icons/Home-active.png"
+			},
+			{
+				"pagePath": "pages/tools/tools",
+				"text": "工具",
+				"iconPath": "/static/tab_icons/Tool.png",
+				"selectedIconPath": "/static/tab_icons/Tool-active.png"
+			},
+			{
+				"pagePath": "pages/records/records",
+				"text": "历史",
+				"iconPath": "/static/tab_icons/records.png",
+				"selectedIconPath": "/static/tab_icons/records-active.png"
+			},
+			{
+				"pagePath": "pages/my/my",
+				"text": "我的",
+				"iconPath": "/static/tab_icons/Settings.png",
+				"selectedIconPath": "/static/tab_icons/Settings-active.png"
+			}
+		]
+	}
 }
