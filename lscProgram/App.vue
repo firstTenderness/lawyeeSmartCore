@@ -1,5 +1,9 @@
+
+
 <script>
+
 	export default {
+		
 		onLaunch: function() {
 			console.log('App Launch')
 		},
@@ -14,4 +18,21 @@
 
 <style>
 	/*每个页面公共css */
+	view{
+		margin: 0;
+		padding: 0;
+	}
+	
+	page{
+		overflow: hidden;
+	}
+	
+	.global-bg {
+		width: 100%;
+		min-height: 100vh;
+		box-sizing: border-box;
+		background: linear-gradient(0deg, #D7FAFF 20%, #FFFFFF 50%,#D7FAFF 80%);
+		background-attachment: fixed;
+	}
+	
 </style>
