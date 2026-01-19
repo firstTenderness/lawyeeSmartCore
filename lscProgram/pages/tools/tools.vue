@@ -14,11 +14,44 @@
 			<view class="content" :style="{color:cardStyleColor[index].content}">
 				{{item.content}}
 			</view>
-			<button class="btn" :style="{color:cardStyleColor[index].btn}">
+			<button class="btn" :style="{color:cardStyleColor[index].btn}" @click="showContent(index)">
 				{{item.btn}}
 			</button>
 		</view>
+		
+		<view class="components" :style="{'--o':comStyle.opacity,'--z':comStyle.zIndex}">
+			<view class="contract" id="con" :style="{'--d':conStyle.display}">
+				<view class="options">
+					<view class="content" v-for="(data,index) in contract">
+						<image :src="data.src" mode="widthFix"></image>
+						<view class="title">
+							{{data.str}}
+						</view>
+					</view>
+				</view>
+				<view class="exit"  @click="hideModalCon">
+					取消
+				</view>
+			</view>
+			
+			<view class="dialect" id="dia" :style="{'--d':diaStyle.display}">
+				<view class="dialect-box">
+					<view class="content">
+						<image src="/static/tools/2-1.png" mode="widthFix"></image>
+						<view class="title">
+							语音输入
+						</view>
+					</view>
+					<view class="exit"  @click="hideModaldia">
+						取消
+					</view>
+				</view>
+			</view>
+		</view>
 	</view>
+	
+	
+	
 </template>
 
 <script>
@@ -73,8 +106,71 @@
 						content:"#7D0DCD",
 						btn:"#C239D7"
 					}
-				]
+				],
+				contract:[
+					{
+						src:"/static/tools/1-1.png",
+						str:"拍照"
+					},
+					{
+						src:"/static/tools/1-2.png",
+						str:"本地图片"
+					},
+					{
+						src:"/static/tools/1-3.png",
+						str:"微信图片"
+					},
+				],
+				comStyle:{
+					opacity:1,
+					zIndex:-99
+				},
+				conStyle:{
+					display:"none"
+				},
+				diaStyle:{
+					display:"none"
+				}
+				
 			};
+		},
+		methods: {
+			// 显示弹窗
+			showContent(index){
+				if(index<=1){
+					this.comStyle.opacity=1
+					this.comStyle.zIndex=0
+				}
+				console.log(index);
+					
+				if(index==0){
+					this.conStyle.display="block"
+				}else if(index==1){
+					this.diaStyle.display="block"
+				}else if(index==2){
+					uni.navigateTo({
+						url: '/pages/evidence/evidence'
+					})
+				}else if(index==3){
+					uni.navigateTo({
+						url: '/pages/bricsLaw/bricsLaw'
+					})
+				}
+				
+			},
+			// 关闭弹窗（点击取消触发）
+			hideModalCon(){
+				this.comStyle.opacity=0
+				this.comStyle.zIndex=-50
+								
+				this.conStyle.display="none"
+			},
+			hideModaldia(){
+				this.comStyle.opacity=0
+				this.comStyle.zIndex=-50
+								
+				this.diaStyle.display="none"
+			}
 		}
 	}
 	
@@ -82,7 +178,9 @@
 </script>
 
 <style lang="scss">
-	
+	page{
+		position: relative;
+	}
 	.global-bg{
 		
 		background: none;
@@ -144,6 +242,161 @@
 		line-height: 28px;
 		
 		border-radius: 12px;
+		
+		box-shadow: 0px 0px 5px -3px #000;
 	}
+	
+	@media screen and (max-height: 580px) {
+		.card{
+			width: 284px;
+			height:100px;
+			background-size: cover;
+			background-position: 100% -60px;
+			padding: 10px 0 0 0;
+			box-sizing: border-box;
+			border-radius: 12px;
+			position: relative;
+		}
+		
+		.card .title{
+			font-size: 20px;
+			margin-left: 56px;
+			margin-bottom: 5px;
+			font-weight: 800;
+			color: #000;
+		}
+		
+		.card .content{
+			font-size: 12px;
+			margin-left: 9px;
+			width: 160px;
+		}
+		
+		.card .btn{
+			height: 20px;
+			width: 186px;
+			position: absolute;
+			bottom: 4px;
+			left: 50%;
+			transform: translateX(-50%);
+			font-size: 15px;
+			font-weight: 700;
+			line-height: 20px;
+			border-radius: 12px;
+			box-shadow: 0px 0px 5px -3px #000;
+		}
+	}
+	
+	
+	.components{
+		position: absolute;
+		left: 0;
+		top: 60px;
+		width: 100vw;
+		height: 90vh;
+		
+		background-color: #00000033;
+		z-index: 50;
+		
+		opacity: var(--o);
+		// display: none;
+		translate: 1s all;
+		z-index: var(--z);
+		.contract{
+			display: var(--d);
+			width: 100%;
+			height: 205px;
+			background-color: #fff;
+			
+			padding-top: 30px;
+			
+			position: fixed;
+			bottom: 0;
+			
+			border-radius: 20px 20px 0 0;
+			box-sizing: border-box;
+			.options{
+				display: flex;
+				justify-content: space-evenly;
+				
+				.content{
+					width: 73px;
+					display: flex;
+					flex-wrap: wrap;
+					justify-content: center;
+					image{
+						width: 73px;
+						height: auto;
+					}
+					.title{
+						font-size: 16px;
+					}
+				}
+				.content:nth-child(2){
+					transform: translateY(-6px);
+					.title{
+						margin-top: 10px;
+					}
+				}
+			}
+			.exit{
+				width: 100%;
+				font-size: 20px;
+				font-weight: 300;
+				text-align: center;
+				position: absolute;
+				bottom: 20px;
+			}
+		}
+		.dialect{
+			display: var(--d);
+			width: 100%;
+			height: 245px;
+			background-color: #fff;
+			// padding-top: 30px;
+			
+			position: fixed;
+			bottom: 0;
+			
+			border-radius: 20px 20px 0 0;
+			box-sizing: border-box;
+			// display: flex;
+			// justify-content: center;
+			.dialect-box{
+				display: flex;
+				justify-content: center;
+				padding-top: 20px;
+				.content{
+					width: 120px;
+					display: flex;
+					justify-content: center;
+					align-items: center;
+					flex-wrap: wrap;
+					height: auto;
+					// margin-top: -20px;
+					
+					image{
+						width: 102px;
+						height: auto;
+					}
+					.title{
+						// margin-top: -150px;
+						font-size: 16px;
+					}
+				}
+				.exit{
+					width: 100%;
+					font-size: 20px;
+					font-weight: 300;
+					text-align: center;
+					position: absolute;
+					bottom: 20px;
+				}
+			}
+			
+		}
+	}
+	
+	
 	
 </style>

@@ -12,7 +12,7 @@
 		<!-- 登录按钮区域 -->
 		<view class="login-content">
 			<view class="login-btn-group">
-				<view class="login-btn primary-btn">手机号快捷登录</view>
+				<view class="login-btn primary-btn" @click="goRegister()">手机号快捷登录</view>
 				<view class="login-btn secondary-btn">短信验证码登录</view>
 			</view>
 				
@@ -35,7 +35,15 @@
 			return {
 				
 			};
-		}
+		},
+		methods: {
+					goRegister(){
+						// 跳转到你的注册页面，路径改成你自己的注册页路径！！
+						uni.navigateTo({
+							url: '/pages/register/register'
+						})
+					}
+				}
 	}
 </script>
 
@@ -58,8 +66,8 @@
 			justify-content: center;
 			align-items: center;
 			
-			margin-top: 12vh;
-			margin-bottom: 12vh;
+			margin-top: 16vh;
+			margin-bottom: 14vh;
 		}
 		.logo image{
 			width: 5rem;
@@ -119,6 +127,7 @@
 			font-size: 0.6rem;
 			color: #999;
 			
+			margin-top: 5px;
 			margin-bottom: 40px;
 		}
 		.agreement radio{

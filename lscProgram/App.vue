@@ -31,7 +31,7 @@
 		width: 100%;
 		min-height: 100vh;
 		box-sizing: border-box;
-		background: linear-gradient(0deg, #D7FAFF 20%, #FFFFFF 50%,#D7FAFF 80%);
+		/* background: linear-gradient(0deg, #D7FAFF 20%, #FFFFFF 50%,#D7FAFF 80%); */
 		background-attachment: fixed;
 	}
 	

@@ -86,7 +86,7 @@
 				  uni.setStorageSync('userInfo', ''); // 清除缓存
 				} else {
 				  // 跳转到登录页
-				  // uni.navigateTo({ url: '/pages/login/login' });
+				  uni.navigateTo({ url: '/pages/login/login' });
 				}
 			}
 		},

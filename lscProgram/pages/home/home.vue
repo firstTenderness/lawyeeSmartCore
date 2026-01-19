@@ -56,6 +56,9 @@
 
 <style lang="scss" scoped>
 
+	.global-bg{
+		background: linear-gradient(0deg, #D7FAFF 20%, #FFFFFF 50%,#D7FAFF 80%);
+	}
 	
 	
 	.ai-lawyer-page{
