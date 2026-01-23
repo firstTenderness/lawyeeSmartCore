@@ -3,11 +3,12 @@
 法律文献知识库API服务
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import uvicorn
-from src.core.llm import chat_with_llm
+import base64
+from src.core.llm import chat_with_llm, chat_with_image
 from src.knowledge_base.legal_knowledge_base import LegalKnowledgeBase
 
 app = FastAPI(
@@ -24,6 +25,7 @@ class ChatRequest(BaseModel):
     user_input: str
     scenario: str = None
     user_id: str = "default"
+    stream: bool = False
 
 class ChatResponse(BaseModel):
     """对话响应模型"""
@@ -60,32 +62,9 @@ def health_check():
         "version": "1.0.0"
     }
 
-@app.post("/chat", response_model=ChatResponse, summary="对话接口")
+@app.post("/chat", summary="对话接口")
 def chat(request: ChatRequest):
-    """与法律助手进行对话（非流式）"""
-    try:
-        response = chat_with_llm(
-            user_input=request.user_input,
-            scenario=request.scenario,
-            user_id=request.user_id
-        )
-        
-        from src.core.llm import prompt_manager
-        actual_scenario = request.scenario
-        if actual_scenario is None:
-            actual_scenario = prompt_manager.auto_detect_scenario(request.user_input)
-        
-        return ChatResponse(
-            response=response,
-            scenario=actual_scenario,
-            user_id=request.user_id
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"对话处理失败: {str(e)}")
-
-@app.post("/chat/stream", summary="流式对话接口")
-def chat_stream(request: ChatRequest):
-    """与法律助手进行对话（真正的流式生成）"""
+    """与法律助手进行对话，根据stream参数决定是否使用流式输出"""
     try:
         from src.core.llm import prompt_manager
         
@@ -94,31 +73,46 @@ def chat_stream(request: ChatRequest):
         if actual_scenario is None:
             actual_scenario = prompt_manager.auto_detect_scenario(request.user_input)
         
-        # 调用LLM生成响应（使用流式模式）
-        response_generator = chat_with_llm(
-            user_input=request.user_input,
-            scenario=actual_scenario,
-            user_id=request.user_id,
-            stream=True
-        )
-        
-        # 使用FastAPI的StreamingResponse实现流式输出
-        from fastapi.responses import StreamingResponse
-        import json
-        
-        def generate():
-            for chunk in response_generator:
-                # 每个chunk是一个JSON对象，包含部分响应
-                yield f"data: {json.dumps(chunk)}\n\n"
-        
-        return StreamingResponse(
-            generate(),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive"
-            }
-        )
+        if request.stream:
+            # 调用LLM生成响应（使用流式模式）
+            response_generator = chat_with_llm(
+                user_input=request.user_input,
+                scenario=actual_scenario,
+                user_id=request.user_id,
+                stream=True
+            )
+            
+            # 使用FastAPI的StreamingResponse实现流式输出
+            from fastapi.responses import StreamingResponse
+            import json
+            
+            def generate():
+                for chunk in response_generator:
+                    # 每个chunk是一个JSON对象，包含部分响应
+                    yield f"data: {json.dumps(chunk)}\n\n"
+            
+            return StreamingResponse(
+                generate(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive"
+                }
+            )
+        else:
+            # 非流式响应
+            response = chat_with_llm(
+                user_input=request.user_input,
+                scenario=actual_scenario,
+                user_id=request.user_id,
+                stream=False
+            )
+            
+            return ChatResponse(
+                response=response,
+                scenario=actual_scenario,
+                user_id=request.user_id
+            )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"对话处理失败: {str(e)}")
 
@@ -155,6 +149,65 @@ def check_knowledge_base_status():
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"检查知识库状态失败: {str(e)}")
+
+
+
+@app.post("/chat/image", summary="图片上传对话接口")
+async def chat_with_image_upload(
+    text: str = Form(...),
+    images: List[UploadFile] = File(...),
+    stream: bool = Form(False)
+):
+    """与法律助手进行带图片的对话（直接上传图片文件）"""
+    try:
+        # 将上传的图片转换为base64编码
+        base64_images = []
+        for image in images:
+            # 读取图片内容
+            image_content = await image.read()
+            # 转换为base64编码
+            base64_image = base64.b64encode(image_content).decode('utf-8')
+            base64_images.append(base64_image)
+        
+        # 根据stream参数选择流式或非流式响应
+        if stream:
+            # 调用LLM生成响应（使用流式模式）
+            response_generator = chat_with_image(
+                text=text,
+                base64_images=base64_images,
+                stream=True
+            )
+            
+            # 使用FastAPI的StreamingResponse实现流式输出
+            from fastapi.responses import StreamingResponse
+            import json
+            
+            def generate():
+                for chunk in response_generator:
+                    # 每个chunk是一个JSON对象，包含部分响应
+                    yield f"data: {json.dumps(chunk)}\n\n"
+            
+            return StreamingResponse(
+                generate(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive"
+                }
+            )
+        else:
+            # 调用LLM生成响应（非流式模式）
+            response = chat_with_image(
+                text=text,
+                base64_images=base64_images,
+                stream=False
+            )
+            
+            return {
+                "response": response
+            }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"图片上传对话处理失败: {str(e)}")
 
 if __name__ == "__main__":
     import argparse

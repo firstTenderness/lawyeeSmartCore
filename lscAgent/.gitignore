@@ -1,5 +1,7 @@
+__pycache__/
+法律文献/
 .venv/
 vector_db/
-__pycache__/
 .env
-法律文献/
+test_api.py
+test_image_chat.py

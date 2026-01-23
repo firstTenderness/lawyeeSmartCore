@@ -19,7 +19,7 @@ load_dotenv()
 # 从环境变量获取敏感信息，不设置默认值以保障安全
 OPENAI_API_KEY = os.getenv("API_KEY")
 OPENAI_BASE_URL = os.getenv("URL")
-MODEL_NAME = os.getenv("MODEL_NAME", "gpt-3.5-turbo")  # 模型名称，使用默认值便于测试
+MODEL_NAME = os.getenv("MODEL_NAME")  # 模型名称
 
 # 初始化OpenAI客户端
 client = OpenAI(
@@ -171,6 +171,106 @@ def chat_with_llm(user_input, scenario=None, user_id="default", stream=False):
         
         # 更新对话历史，保存到记忆系统
         memory_system.add_conversation_turn(user_id, user_input, full_response)
+        
+        return full_response
+
+
+def chat_with_image(text, base64_images=None, model=None, stream=False):
+    """与LLM进行交互，处理带有图片的请求
+    
+    Args:
+        text: 用户输入的文本内容
+        image_urls: 图片URL列表
+        base64_images: base64编码的图片列表
+        model: 要使用的模型名称，默认为配置中的MODEL_NAME
+        stream: 是否使用流式输出
+    
+    Returns:
+        如果stream=True，返回生成器，逐块产生JSON对象；
+        否则返回完整的AI生成回答文本
+    """
+    # 使用默认模型或指定模型
+    if model is None:
+        model = MODEL_NAME
+    
+    print(f"\n=== 图片对话处理 ===")
+    print(f"用户：{text}")
+    if base64_images:
+        print(f"Base64图片数量：{len(base64_images)}")
+    print("AI回复：", end="", flush=True)
+    
+    # 构建消息内容
+    content = [
+        {
+            "type": "text",
+            "text": text
+        }
+    ]
+    
+    # 添加base64编码的图片
+    if base64_images:
+        for img in base64_images:
+            content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:image/jpeg;base64,{img}"
+                }
+            })
+    
+    # 构建完整消息
+    messages = [
+        {
+            "role": "user",
+            "content": content
+        }
+    ]
+    
+    # 调用LLM生成回答
+    openai_stream = client.chat.completions.create(
+        model=model,
+        messages=messages,
+        stream=True
+    )
+    
+    # 处理流式输出
+    full_response = ""
+    
+    # 如果需要流式输出，返回生成器
+    if stream:
+        def generate_chunks():
+            nonlocal full_response
+            
+            # 逐块处理OpenAI的响应
+            for chunk in openai_stream:
+                if chunk.choices[0].delta.content:
+                    content = chunk.choices[0].delta.content
+                    full_response += content
+                    print(content, end="", flush=True)
+                    
+                    # 生成JSON格式的chunk
+                    yield {
+                        "response": content,
+                        "done": False
+                    }
+            
+            print()
+            
+            # 最后一块，标记为完成
+            yield {
+                "response": "",
+                "done": True
+            }
+        
+        return generate_chunks()
+    
+    # 非流式输出，返回完整响应
+    else:
+        for chunk in openai_stream:
+            if chunk.choices[0].delta.content:
+                content = chunk.choices[0].delta.content
+                full_response += content
+                print(content, end="", flush=True)
+        print()
         
         return full_response
 
