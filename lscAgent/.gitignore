@@ -1,0 +1,5 @@
+.venv/
+vector_db/
+__pycache__/
+.env
+法律文献/

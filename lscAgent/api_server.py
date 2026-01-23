@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""
+法律文献知识库API服务
+"""
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from typing import List, Dict, Any
+import uvicorn
+from src.core.llm import chat_with_llm
+from src.knowledge_base.legal_knowledge_base import LegalKnowledgeBase
+
+app = FastAPI(
+    title="法律文献知识库API",
+    description="提供法律文献的查询、检索和对话功能",
+    version="1.0.0"
+)
+
+knowledge_base = LegalKnowledgeBase()
+
+# 请求和响应模型
+class ChatRequest(BaseModel):
+    """对话请求模型"""
+    user_input: str
+    scenario: str = None
+    user_id: str = "default"
+
+class ChatResponse(BaseModel):
+    """对话响应模型"""
+    response: str
+    scenario: str
+    user_id: str
+
+class SearchRequest(BaseModel):
+    """检索请求模型"""
+    query: str
+    k: int = 5
+    weight: float = 0.5
+
+class SearchResult(BaseModel):
+    """检索结果模型"""
+    id: str
+    content: str
+    metadata: Dict[str, Any]
+    hybrid_score: float
+
+class KnowledgeBaseStats(BaseModel):
+    """知识库统计信息模型"""
+    document_count: int
+    cached_sections: int
+    documents_dir: str
+
+# API端点
+@app.get("/health", summary="健康检查")
+def health_check():
+    """检查API服务是否正常运行"""
+    return {
+        "status": "healthy",
+        "service": "lscAgent 法律文献知识库服务",
+        "version": "1.0.0"
+    }
+
+@app.post("/chat", response_model=ChatResponse, summary="对话接口")
+def chat(request: ChatRequest):
+    """与法律助手进行对话（非流式）"""
+    try:
+        response = chat_with_llm(
+            user_input=request.user_input,
+            scenario=request.scenario,
+            user_id=request.user_id
+        )
+        
+        from src.core.llm import prompt_manager
+        actual_scenario = request.scenario
+        if actual_scenario is None:
+            actual_scenario = prompt_manager.auto_detect_scenario(request.user_input)
+        
+        return ChatResponse(
+            response=response,
+            scenario=actual_scenario,
+            user_id=request.user_id
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"对话处理失败: {str(e)}")
+
+@app.post("/chat/stream", summary="流式对话接口")
+def chat_stream(request: ChatRequest):
+    """与法律助手进行对话（真正的流式生成）"""
+    try:
+        from src.core.llm import prompt_manager
+        
+        # 获取实际使用的场景
+        actual_scenario = request.scenario
+        if actual_scenario is None:
+            actual_scenario = prompt_manager.auto_detect_scenario(request.user_input)
+        
+        # 调用LLM生成响应（使用流式模式）
+        response_generator = chat_with_llm(
+            user_input=request.user_input,
+            scenario=actual_scenario,
+            user_id=request.user_id,
+            stream=True
+        )
+        
+        # 使用FastAPI的StreamingResponse实现流式输出
+        from fastapi.responses import StreamingResponse
+        import json
+        
+        def generate():
+            for chunk in response_generator:
+                # 每个chunk是一个JSON对象，包含部分响应
+                yield f"data: {json.dumps(chunk)}\n\n"
+        
+        return StreamingResponse(
+            generate(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive"
+            }
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"对话处理失败: {str(e)}")
+
+@app.post("/search", response_model=List[SearchResult], summary="检索接口")
+def search(request: SearchRequest):
+    """检索相关法律文献"""
+    try:
+        results = knowledge_base.search(
+            query=request.query,
+            k=request.k,
+            weight=request.weight
+        )
+        return [SearchResult(**result) for result in results]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"文献检索失败: {str(e)}")
+
+@app.get("/knowledge-base/stats", response_model=KnowledgeBaseStats, summary="知识库统计")
+def get_knowledge_base_stats():
+    """获取知识库统计信息"""
+    try:
+        stats = knowledge_base.get_knowledge_base_stats()
+        return KnowledgeBaseStats(**stats)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取统计信息失败: {str(e)}")
+
+@app.get("/knowledge-base/status", summary="知识库状态")
+def check_knowledge_base_status():
+    """检查知识库是否存在"""
+    try:
+        exists = knowledge_base.is_knowledge_base_exists()
+        return {
+            "exists": exists,
+            "message": "知识库已存在" if exists else "知识库不存在"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"检查知识库状态失败: {str(e)}")
+
+if __name__ == "__main__":
+    import argparse
+    
+    parser = argparse.ArgumentParser(description="法律文献知识库API服务")
+    parser.add_argument("--host", type=str, default="0.0.0.0", help="服务绑定的主机地址")
+    parser.add_argument("--port", type=int, default=8000, help="服务监听的端口")
+    parser.add_argument("--reload", action="store_true", help="开发模式，自动重载代码")
+    
+    args = parser.parse_args()
+    
+    print(f"启动法律文献知识库API服务...")
+    print(f"服务地址: http://{args.host}:{args.port}")
+    print(f"API文档: http://{args.host}:{args.port}/docs")
+    
+    uvicorn.run(
+        "api_server:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload
+    )
