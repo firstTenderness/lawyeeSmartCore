@@ -1,5 +1,5 @@
 <template>
-  <title-bar title="登录" img=""></title-bar>
+  <title-bar title="登录" img="" BackPage="/pages/login/login"></title-bar>
   <view class="login-page">
     <!-- logo区域 -->
     <view class="logo-section">

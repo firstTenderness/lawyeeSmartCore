@@ -1,5 +1,5 @@
 <template>
-	<title-bar title="证据收纳盒" img=""></title-bar>
+	<title-bar title="证据收纳盒" img="" BackPage="/pages/tools/tools" isTabBar="true"></title-bar>
 	<view class="global-bg">
 		
 		<view class="card">

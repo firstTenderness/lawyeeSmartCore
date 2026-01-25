@@ -1,5 +1,5 @@
 <template>
-  <title-bar title="金砖法律库" img=""></title-bar>
+  <title-bar title="金砖法律库" img="" BackPage="/pages/tools/tools" isTabBar="true"></title-bar>
   <view class="global-bg">
     <!-- 搜索框 -->
     <view class="search-box">

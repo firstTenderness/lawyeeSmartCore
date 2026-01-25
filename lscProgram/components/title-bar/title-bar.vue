@@ -6,7 +6,8 @@
 			
 		</view>
 		<view class="title-content">
-			<image :src="img" mode="widthFix" v-if="img && img.trim()"></image>
+			<image src="/static/titleBar/back.png" v-if="BackPage && BackPage.trim()" mode="widthFix" class="back" @click="back(BackPage)"></image>
+			<image :src="img" mode="widthFix" v-if="img && img.trim()" class="icon"></image>
 			<view class="title">{{title}}</view>
 		</view>
 		
@@ -24,13 +25,28 @@
 			img:{
 				type: String,
 				default: '/static/logo.png'
+			},
+			BackPage:{
+				type: String,
+				default: ""
+			},
+			isTabBar: {
+				type: Boolean,
+				default: false // 默认非 tab 页面
 			}
 		},
 		created(){
 			const systemInfo = uni.getSystemInfoSync();
 			this.statusBarHeight = systemInfo.statusBarHeight;
 			// console.log('真实高度', this.statusBarHeight) // 打印24/44，不是0
+		},
+		methods:{
+			back(BackPage){
+				if (this.isTabBar)   uni.switchTab({ url: BackPage });
+				else uni.navigateTo({ url: BackPage });
+			}
 		}
+		
 	}
 </script>
 
@@ -56,9 +72,15 @@
 		align-items: center;
 		gap: 12rpx; // logo和文字间距，美观
 	}
+	
+	.title-bar .back{
+		width: 34px;
+		position: absolute;
+		left: 10px;
+	}
 
 	/* logo图片缩小+防变形 终极写法 */
-	.title-bar image {
+	.title-bar .icon {
 		width: 20px !important; 
 		height: auto;
 		display: block; // 消除小程序image默认留白

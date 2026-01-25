@@ -1,5 +1,5 @@
 <template>
-	<title-bar title="登录" img=""></title-bar>
+	<title-bar title="登录" img="" BackPage="/pages/my/my" isTabBar="true"></title-bar>
 	<view class="global-bg">
 		<view class="logo">
 			<image src="/static/logo.png" mode="widthFix"></image>
