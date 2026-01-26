@@ -67,16 +67,23 @@ export default {
 
 <style lang="scss">
 page{
-	background-color: #EEF7F8;
+	overflow: hidden;
+	height: 100vh;
 }
-	
+
 .global-bg {
-	padding-top: 5vh;
-	min-height: 80vh;
-	padding: 0.4rem 0.3rem;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
+background-color: #EEF7F8;
+max-height: 100vh;
+	overflow: hidden;
+}
+
+.global-bg {
+padding-top: 5vh;
+min-height: 80vh;
+padding: 0.4rem 0.3rem;
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
 }
 .search-box,
 .hot-question,

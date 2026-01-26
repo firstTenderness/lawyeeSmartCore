@@ -96,8 +96,14 @@ export default {
 </script>
 
 <style lang="scss">
+	page{
+		overflow: hidden;
+		height: 100vh;
+	}
 	.login-page {
 	  min-height: 100vh;
+	  max-height: 100vh;
+	  overflow: hidden;
 	  background-color: #fff;
 	  padding:12vh 30px 0 30px;
 	  display: flex;

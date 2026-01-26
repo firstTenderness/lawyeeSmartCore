@@ -48,6 +48,10 @@
 </script>
 
 <style lang="scss">
+	page{
+		overflow: hidden;
+		height: 100vh;
+	}
 	.global-bg{
 		min-height: 100vh;
 		background: none;
@@ -56,6 +60,8 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		// align-items: center;
+		max-height: 100vh;
+		overflow: hidden;
 	}
 	/* 原有样式保留 */
 		.logo{

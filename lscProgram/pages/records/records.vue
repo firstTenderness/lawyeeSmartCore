@@ -70,9 +70,15 @@
 </script>
 
 <style lang="scss">
+	page{
+		overflow: hidden;
+		height: 100vh;
+	}
 	.global-bg{
 		background: none;
 		background-color: #EEF7F8 !important;
+		max-height: 100vh;
+		overflow: hidden;
 	}
 	
 	.global-bg .title{

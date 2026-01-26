@@ -60,12 +60,18 @@
 </script>
 
 <style lang="scss">
+	page{
+		overflow: hidden;
+		height: 100vh;
+	}
 	.global-bg{
 		background: none;
 		background-color: #EEF7F8;
 		display: flex;
 		justify-content: center;
 		flex-wrap: wrap;
+		max-height: 100vh;
+		overflow: hidden;
 	}
 	
 	

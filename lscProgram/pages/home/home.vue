@@ -6,7 +6,7 @@
 			<view class="card">
 				<view class="card-header">
 					<image class="avatar" src="/static/home/robot.png" mode="widthFix"></image>
-					<view class="title">AI法律助手</view>		
+					<view class="title">AI法律助手</view> 		
 				</view>
 				<view class="greeting">
 					Hi~，我是你的AI公益律师——法意智核，<br>
@@ -16,7 +16,7 @@
 			</view>
 			
 			<view class="issue-tab">
-				<view class="issue" v-for="(item,index) in item" :key="index" :id="index">
+				<view class="issue" v-for="(item,index) in item" :key="index" :id="index" @click="handleQuickQuestion(item)">
 					
 						<view class="text">
 							{{item}}
@@ -24,7 +24,30 @@
 						<image src="/static/home/Chevrons right.png" mode="widthFix"></image>
 					
 				</view>
-			</view>		
+			</view> 		
+		</view>
+		<view class="chat" v-if="chatList.length > 0">
+			<view v-for="(msg, index) in chatList" :key="index">
+				<!-- 用户消息 -->
+				<view class="user" v-if="msg.type === 'user'">
+					<view class="text">{{msg.content}}</view>
+					<image src="/static/my/head.png" mode="widthFix"></image>
+				</view>
+				<!-- AI消息（含loading状态） -->
+				<view class="ai" v-else>
+					<image src="/static/my/head.png" mode="widthFix"></image>
+					<view class="text">
+						<template v-if="msg.loading">
+							<view class="loading">
+								<view class="dot"></view>
+								<view class="dot"></view>
+								<view class="dot"></view>
+							</view>
+						</template>
+						<view v-else v-html="msg.richContent"></view>
+					</view>
+				</view>
+			</view>
 		</view>
 	</view>
 	<view class="input-box">
@@ -34,30 +57,365 @@
 		  placeholder="请输入你的法律问题..." 
 		  placeholder-class="input-placeholder"
 		  v-model="inputValue"
+		  @confirm="sendQuestion" 
 		/>
-		<view class="submit-btn">发送</view>
+		<view class="submit-btn" :style="{'--b' : btnStyle[0],'--o':btnStyle[1]}" @click="sendQuestion">
+			{{ isLoading ? '发送中...' : '发送' }}
+		</view>
 		
 	</view>
 </template>
 
 <script>
-	export default {
+	// 正确导入marked库的ESM版本
+	import { marked } from 'marked';
+	// 导入highlight.js用于代码高亮
+	import hljs from 'highlight.js';
+	// 导入代码高亮样式
+	import 'highlight.js/styles/github.css';
+	
+	// 配置marked库
+	marked.setOptions({
+		breaks: true, // 换行符转为 <br>
+		gfm: true, // 支持 GitHub 风格 Markdown
+		tables: true, // 支持表格
+		headerIds: false, // 不自动给标题加 id
+		// 配置代码高亮
+		highlight: function(code, lang) {
+			if (lang && hljs.getLanguage(lang)) {
+				try {
+					return hljs.highlight(code, { language: lang }).value;
+				} catch (__) {}
+			}
+			return ''; // 使用默认的转义
+		}
+	});
+		export default {
 		data() {
 			return {
 				item:[
 					"只有微信聊天记录能当证据吗",
 					"合同里写自愿放弃社保，能签吗",
 					"老板方言说扣我工钱，我能维权吗"
-				]
+				],
+				btnStyle:[
+						"46px",
+						"1"
+				],
+				inputValue: "",
+				isLoading: false ,// 加载状态
+				chatList:[
+				{ 
+				type: 'user',
+				content: "你好",
+				richContent: "你好"
+				},
+				{
+					type: 'ai',
+					content: "网络异常，无法获取回复",
+					richContent: "网络异常，无法获取回复",
+					loading: false
+				}
+			]
 			};
+		},
+		methods: {
+			// 快速提问（点击猜你想问选项）
+			handleQuickQuestion(question) {
+				this.inputValue = question;
+				this.sendQuestion();
+			},
+					
+				// 发送问题到API
+			async sendQuestion() {
+				const question = this.inputValue.trim();
+				if (!question) {
+					uni.showToast({ title: "请输入你的法律问题", icon: "none" });
+					return;
+				}
+				
+				if (this.isLoading) return;
+				
+				// 1. 添加用户消息到聊天列表
+				this.chatList.push({
+					type: 'user',
+					content: question,
+					richContent: question
+				});
+				this.inputValue = "";
+				this.btnStyle[0]="66px"
+				this.btnStyle[1]="0.6"
+				this.isLoading = true;
+				
+				// 2. 添加AI加载中消息
+				this.chatList.push({
+					type: 'ai',
+					content: '', // 初始内容为空
+					loading: true
+				});
+				const loadingMsgIndex = this.chatList.length;
+				
+				// 3. 滚动到最新消息
+				this.$nextTick(() => {
+					uni.pageScrollTo({
+						scrollTop: 99999,
+						duration: 300
+					});
+				});
+				
+				try {
+					// 发送请求获取完整响应
+					const res = await uni.request({
+						url: "http://localhost:8000/chat", // 本地API地址（确保和服务端端口一致）
+						method: "POST",
+						header: {
+							"Content-Type": "application/json"
+						},
+						data: {
+							user_input: question,
+							user_id: uni.getStorageSync('userInfo')?.userId || "anonymous_user",
+							stream: false // 保持false，先获取完整结果
+						}
+					});
+					
+					console.log(res);
+					
+					// 处理API响应
+					if (res.statusCode === 200) {
+						// uni.request返回的res对象包含statusCode和data属性，不是数组
+						// API返回的格式应该是 { response: "回复内容" }
+						const answer = res.data.response || "暂无相关法律解答";
+						// 使用simulateStreamOutput方法实现流式输出
+						await this.simulateStreamOutput(loadingMsgIndex - 1, answer);
+					} else {
+						// 请求失败，直接显示错误信息
+					const errorMsg = this.convertMarkdownToHtml(`请求失败，请稍后再试（错误码：${res.statusCode}）`);
+					this.$set(this.chatList, loadingMsgIndex - 1, {
+						type: 'ai',
+						content: `请求失败，请稍后再试（错误码：${res.statusCode}）`,
+						richContent: errorMsg,
+						loading: false
+					});
+					}
+				} catch (error) {
+					console.error("API请求失败:", error);
+					// 网络异常，直接显示错误信息
+					const networkErrorMsg = "网络异常，无法获取回复";
+					this.$set(this.chatList, loadingMsgIndex - 1, {
+						type: 'ai',
+						content: networkErrorMsg,
+						richContent: networkErrorMsg,
+						loading: false
+					});
+				} finally {
+					this.btnStyle[0]="46px"
+					this.btnStyle[1]="1"
+					this.isLoading = false;
+					
+					// 再次滚动到最新消息
+					this.$nextTick(() => {
+						uni.pageScrollTo({
+							scrollTop: 99999,
+							duration: 300
+						});
+					});
+				}
+			},
+			// 使用marked库实现业内标准的Markdown转换
+			convertMarkdownToHtml(markdown) {
+				if (!markdown) return '';
+				
+				// 1. 使用marked库转换Markdown为HTML
+				let html = marked.parse(markdown);
+				
+				// 2. 添加业内通用的GitHub风格样式
+				const style = `
+					  .markdown-body {
+					    font-size: 14px;
+					    line-height: 1.8;
+					    color: #24292e;
+					    padding: 0 4px;
+					  }
+					  /* 段落：增加上下间距 */
+					  .markdown-body p {
+					    margin: 18px 0;
+					    line-height: 2.0;
+					  }
+					  /* 标题：增加与下方内容的间距 */
+					  .markdown-body h1 {
+					    font-size: 24px;
+					    font-weight: 600;
+					    margin: 30px 0 20px;
+					    padding-bottom: 0.3em;
+					    border-bottom: 1px solid #eaecef;
+					  }
+					  .markdown-body h2 {
+					    font-size: 20px;
+					    font-weight: 600;
+					    margin: 26px 0 16px;
+					    padding-bottom: 0.3em;
+					    border-bottom: 1px solid #eaecef;
+					  }
+					  .markdown-body h3 {
+					    font-size: 18px;
+					    font-weight: 600;
+					    margin: 22px 0 12px;
+					  }
+					  /* 列表：增加整体和列表项的间距 */
+					  .markdown-body ul, .markdown-body ol {
+					    margin: 20px 0;
+					    padding-left: 2.5em;
+					  }
+					  .markdown-body li {
+					    margin: 12px 0;
+					    line-height: 2.0;
+					  }
+					  /* 其他元素保持原有优化 */
+					  .markdown-body a {
+					    color: #0366d6;
+					    text-decoration: none;
+					    border-bottom: 1px solid #d1d5da;
+					  }
+					  .markdown-body blockquote {
+					    padding: 0 1em;
+					    color: #6a737d;
+					    border-left: 3px solid #dfe2e5;
+					    margin: 20px 0;
+					  }
+					  .markdown-body pre {
+					    background-color: #f6f8fa;
+					    border-radius: 6px;
+					    padding: 16px;
+					    margin: 20px 0;
+					    overflow-x: auto;
+					    font-size: 13px;
+					  }
+					  .markdown-body code {
+					    background-color: #f6f8fa;
+					    border-radius: 3px;
+					    padding: 2px 4px;
+					    font-size: 13px;
+					  }
+					`;
+					
+					// 3. 组合HTML和样式，返回最终结果
+					return `<div class="markdown-body">${html}</div>`;
+			},
+			// 模拟流式输出，逐字显示AI回复
+			simulateStreamOutput(msgIndex, fullText) {
+				return new Promise(resolve => {
+					// 初始化消息内容
+					this.$set(this.chatList[msgIndex], 'content', '');
+					this.$set(this.chatList[msgIndex], 'richContent', '');
+					this.$set(this.chatList[msgIndex], 'loading', false);
+					
+					let index = 0;
+					const charCount = fullText.length;
+					const delay = 30; // 每个字符的延迟时间（毫秒）
+					
+					// 定义逐字输出函数
+					const typeNextChar = () => {
+						if (index < charCount) {
+							// 逐字添加到消息内容
+							const currentContent = this.chatList[msgIndex].content;
+							const nextContent = currentContent + fullText.charAt(index);
+							// 先更新content，存储原始Markdown
+							this.$set(this.chatList[msgIndex], 'content', nextContent);
+							
+							// 为了确保Markdown转换的正确性，我们可以使用一种更简单的方式
+							// 直接将当前的Markdown转换为HTML，然后更新richContent
+							try {
+								const htmlContent = this.convertMarkdownToHtml(nextContent);
+								this.$set(this.chatList[msgIndex], 'richContent', htmlContent);
+							} catch (e) {
+								// 如果转换失败，使用原始文本
+								this.$set(this.chatList[msgIndex], 'richContent', nextContent);
+							}
+							index++;
+							
+							// 每输出几个字符就滚动一次，确保最新内容可见
+							if (index % 5 === 0) {
+								this.$nextTick(() => {
+									uni.pageScrollTo({
+										scrollTop: 99999,
+										duration: 100
+									});
+								});
+							}
+							
+							// 继续下一个字符
+							setTimeout(typeNextChar, delay);
+						} else {
+							// 输出完成，滚动到底部
+							this.$nextTick(() => {
+								uni.pageScrollTo({
+									scrollTop: 99999,
+									duration: 300
+								});
+							});
+							resolve();
+						}
+					};
+					
+					// 开始逐字输出
+					typeNextChar();
+				});
+			}
 		}
 	}
 </script>
 
 <style lang="scss" scoped>
 
+	page{
+		/* 微信小程序默认滚动机制 */
+		/* 确保页面高度等于视口高度 */
+		height: 100vh;
+		/* 禁用页面滚动，让内容容器处理滚动 */
+		overflow: hidden;
+		background-color: #D7FAFF;
+	}
 	.global-bg{
 		background: linear-gradient(0deg, #D7FAFF 20%, #FFFFFF 50%,#D7FAFF 80%);
+		background-attachment: none;
+		/* 确保背景渐变充满整个视口 */
+		min-height: 80vh;
+		height: auto;
+		width: 100%;
+		/* 为底部固定输入框留出空间 */
+		padding-bottom: 40px;
+		box-sizing: border-box;
+		margin: 0;
+		padding-top: 0;
+		/* 让内容容器处理滚动 */
+		overflow-y: auto;
+		/* 禁用弹性滚动效果 */
+		-webkit-overflow-scrolling: auto;
+	}
+	/* 重置聊天容器样式，确保不会产生额外高度 */
+	.chat{
+		width: 100%;
+		padding: 10px;
+		margin-top: 10px;
+		box-sizing: border-box;
+		/* 移除所有可能导致额外高度的样式 */
+		height: auto;
+		min-height: 0;
+		max-height: none;
+	}
+	/* 重置issue-tab样式，确保不会产生额外高度 */
+	.issue-tab{
+		/* 确保容器高度自适应内容 */
+		height: auto;
+		min-height: 0;
+		max-height: none;
+	}
+	/* 重置ai-lawyer-page样式，确保不会产生额外高度 */
+	.ai-lawyer-page{
+		/* 确保容器高度自适应内容 */
+		height: auto;
+		min-height: 0;
+		max-height: none;
 	}
 	
 	
@@ -195,14 +553,118 @@
 	}
 	// 发送按钮样式
 	.submit-btn {
-	  width: 46px;
-	  height: 29px;
-	  line-height: 29px;
-	  text-align: center;
-	  background: #6FD0E0;
-	  color: #fff;
-	  font-size: 14px;
-	  font-weight: 600;
-	  border-radius: 40px;
+		opacity: var(--o);
+		width: var(--b);
+		height: 29px;
+		line-height: 29px;
+		text-align: center;
+		background: #6FD0E0;
+		color: #fff;
+		font-size: 14px;
+		font-weight: 600;
+		border-radius: 40px;
+	}
+	
+	.chat{
+		width: 100%;
+		padding: 10px;
+		margin-top: 20px;
+		box-sizing: border-box;
+	}
+	
+	/* AI消息容器：头像在左，消息在右 */
+	.chat .ai {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-start;
+		align-items: flex-start;
+		padding-bottom: 15px;
+		width: 100%;
+		box-sizing: border-box;
+	}
+	
+
+	
+	.chat .ai,
+	.chat .user{
+		display: flex;
+		justify-content: flex-end;
+		align-items: flex-start;
+		padding-bottom: 15px;
+		width: 100%;
+		box-sizing: border-box;
+	}
+	
+	/* 头像样式 */
+	.chat image {
+		width: 36px;
+		height: auto;
+		margin: 5px;
+		flex-shrink: 0;
+		/* 确保头像不参与flex分配，保持固定大小 */
+		flex-grow: 0;
+		flex-basis: auto;
+	}
+	
+	/* AI消息气泡 */
+	.chat .ai .text {
+		background-color: #E6F7FF;
+		border: 1px solid #6FD0E0;
+		border-radius: 12px;
+		padding: 10px;
+		max-width: 80%;
+		word-wrap: break-word;
+		word-break: break-all;
+		box-sizing: border-box;
+		/* 确保AI消息气泡在左侧 */
+		margin-right: auto;
+		margin-left: 10px;
+		/* 确保AI消息气泡在头像右侧 */
+
+	}
+
+	
+	/* 用户消息气泡 */
+	.chat .user .text {
+		
+		background-color: #E6F7FF;
+		border: 1px solid #6FD0E0;
+		border-radius: 12px;
+		padding: 10px;
+		max-width: 80%;
+		word-wrap: break-word;
+		word-break: break-all;
+		text-align: right;
+		box-sizing: border-box;
+		/* 确保用户消息气泡靠右对齐 */
+		/* 调整margin，确保与头像的间距合适 */
+		margin-right: 10px;
+	}
+	/* 调整用户头像的位置 */
+	.chat .user image {
+		/* 确保用户头像在右侧 */
+		margin-right: 0;
+	}
+	
+	/* 加载动画样式 */
+	.loading {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+	}
+	.loading .dot {
+		width: 10rpx;
+		height: 10rpx;
+		border-radius: 50%;
+		background-color: #666;
+		margin: 0 4rpx;
+		animation: bounce 1.4s infinite ease-in-out both;
+	}
+	.loading .dot:nth-child(1) { animation-delay: -0.32s; }
+	.loading .dot:nth-child(2) { animation-delay: -0.16s; }
+	@keyframes bounce {
+		0%, 80%, 100% { transform: scale(0); }
+		40% { transform: scale(1); }
 	}
 </style>

@@ -180,6 +180,8 @@
 <style lang="scss">
 	page{
 		position: relative;
+		overflow: hidden;
+		height: 100vh;
 	}
 	.global-bg{
 		
@@ -194,6 +196,10 @@
 		
 		padding-top: 11px;
 		padding-bottom: 71px;
+		
+		/* 确保内容不会超出视口高度 */
+		max-height: 100vh;
+		overflow: hidden;
 	}	
 	
 	.card{
