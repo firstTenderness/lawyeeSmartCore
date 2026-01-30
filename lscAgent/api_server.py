@@ -25,6 +25,7 @@ class ChatRequest(BaseModel):
     user_input: str
     scenario: str = None
     user_id: str = "default"
+    session_id: str = None
     stream: bool = False
 
 class ChatResponse(BaseModel):
@@ -79,6 +80,7 @@ def chat(request: ChatRequest):
                 user_input=request.user_input,
                 scenario=actual_scenario,
                 user_id=request.user_id,
+                session_id=request.session_id,
                 stream=True
             )
             
@@ -105,6 +107,7 @@ def chat(request: ChatRequest):
                 user_input=request.user_input,
                 scenario=actual_scenario,
                 user_id=request.user_id,
+                session_id=request.session_id,
                 stream=False
             )
             
@@ -156,9 +159,8 @@ def check_knowledge_base_status():
 async def chat_with_image_upload(
     text: str = Form(...),
     images: List[UploadFile] = File(...),
-    stream: bool = Form(False)
+    stream: str = Form("false")
 ):
-    """与法律助手进行带图片的对话（直接上传图片文件）"""
     try:
         # 将上传的图片转换为base64编码
         base64_images = []
@@ -169,8 +171,11 @@ async def chat_with_image_upload(
             base64_image = base64.b64encode(image_content).decode('utf-8')
             base64_images.append(base64_image)
         
+        # 将字符串stream转换为布尔值
+        stream_bool = stream.lower() == "true"
+        
         # 根据stream参数选择流式或非流式响应
-        if stream:
+        if stream_bool:
             # 调用LLM生成响应（使用流式模式）
             response_generator = chat_with_image(
                 text=text,

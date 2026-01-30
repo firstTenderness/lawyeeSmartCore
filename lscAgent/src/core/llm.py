@@ -41,13 +41,14 @@ knowledge_base = LegalKnowledgeBase(
 knowledge_base_ready = None
 
 
-def chat_with_llm(user_input, scenario=None, user_id="default", stream=False):
+def chat_with_llm(user_input, scenario=None, user_id="default", session_id=None, stream=False):
     """与LLM进行交互，生成回答
     
     Args:
         user_input: 用户输入的问题或对话内容
         scenario: 对话场景，默认自动检测
         user_id: 用户ID，用于区分不同用户的记忆
+        session_id: 会话ID，用于区分不同的对话会话
         stream: 是否使用流式输出
     
     Returns:
@@ -62,7 +63,7 @@ def chat_with_llm(user_input, scenario=None, user_id="default", stream=False):
     prompt = prompt_manager.get_prompt(scenario)
     
     # 获取用户的对话历史（用于上下文理解）
-    conversation_history = memory_system.get_conversation_history(user_id, max_len=20)
+    conversation_history = memory_system.get_conversation_history(user_id, session_id=session_id, max_len=20)
     
     # 获取与当前输入相关的历史记忆
     relevant_memories = memory_system.get_relevant_memories(user_input, user_id, top_k=5)
@@ -156,7 +157,7 @@ def chat_with_llm(user_input, scenario=None, user_id="default", stream=False):
             }
             
             # 更新对话历史，保存到记忆系统
-            memory_system.add_conversation_turn(user_id, user_input, full_response)
+            memory_system.add_conversation_turn(user_id, user_input, full_response, session_id=session_id)
         
         return generate_chunks()
     
@@ -170,7 +171,7 @@ def chat_with_llm(user_input, scenario=None, user_id="default", stream=False):
         print()
         
         # 更新对话历史，保存到记忆系统
-        memory_system.add_conversation_turn(user_id, user_input, full_response)
+        memory_system.add_conversation_turn(user_id, user_input, full_response, session_id=session_id)
         
         return full_response
 

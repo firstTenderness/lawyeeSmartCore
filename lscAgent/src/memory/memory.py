@@ -54,7 +54,7 @@ class StructuredMemorySystem:
         # 使用字典存储不同用户的记忆
         self.user_memories = {
             "default": {
-                "short_term": [],  # 短期记忆：最近的对话内容，用于上下文理解
+                "conversations": {},  # 按会话ID存储的对话历史
                 "long_term": [],   # 长期记忆：重要的事实和事件
                 "facts": [],       # 事实记忆：法律条文、规则等
                 "events": [],      # 事件记忆：用户经历的重要事件
@@ -112,31 +112,36 @@ class StructuredMemorySystem:
         if len(user_memories[memory_type]) > self.memory_limits[memory_type]:
             user_memories[memory_type] = user_memories[memory_type][-self.memory_limits[memory_type]:]
     
-    def get_conversation_history(self, user_id="default", max_len=20):
+    def get_conversation_history(self, user_id="default", session_id=None, max_len=20):
         """获取对话历史（短期记忆）
         
         Args:
             user_id: 用户ID
+            session_id: 会话ID，用于区分不同的对话会话
             max_len: 返回的最大记忆数量
         
         Returns:
             对话历史列表，格式符合LLM输入要求
         """
         user_memories = self.get_user_memories(user_id)
-        short_term = user_memories["short_term"]
         
-        # 只返回最近的max_len条短期记忆
-        recent_memories = short_term[-max_len:] if len(short_term) > max_len else short_term
+        # 如果用户记忆中没有conversations键，添加它
+        if "conversations" not in user_memories:
+            user_memories["conversations"] = {}
         
-        # 转换为LLM需要的消息格式
-        messages = []
-        for mem in recent_memories:
-            messages.append({
-                "role": mem.metadata.get("role", "user"),
-                "content": mem.content
-            })
+        # 如果提供了会话ID，使用该会话的历史，否则使用默认会话
+        if session_id:
+            if session_id not in user_memories["conversations"]:
+                return []  # 会话不存在，返回空列表
+            conversation_history = user_memories["conversations"][session_id]
+        else:
+            # 兼容旧版本，使用空列表
+            return []
         
-        return messages
+        # 只返回最近的max_len条对话历史
+        recent_history = conversation_history[-max_len:] if len(conversation_history) > max_len else conversation_history
+        
+        return recent_history
     
     def update_relevance_scores(self, user_input, user_id="default"):
         """更新记忆的相关度分数
@@ -152,15 +157,21 @@ class StructuredMemorySystem:
         
         # 计算每个记忆单元与当前输入的相关度
         for mem_type, memories in user_memories.items():
+            # 跳过conversations类型，因为它存储的是对话历史，不是MemoryUnit对象
+            if mem_type == "conversations":
+                continue
+            
             for mem in memories:
-                mem_content = mem.content.lower()
-                # 简单的相关度计算：关键词匹配数量
-                score = 0
-                words = user_input.split()
-                for word in words:
-                    if word in mem_content:
-                        score += 1
-                mem.relevance_score = score
+                # 确保mem是MemoryUnit对象
+                if hasattr(mem, 'content'):
+                    mem_content = mem.content.lower()
+                    # 简单的相关度计算：关键词匹配数量
+                    score = 0
+                    words = user_input.split()
+                    for word in words:
+                        if word in mem_content:
+                            score += 1
+                    mem.relevance_score = score
     
     def get_relevant_memories(self, user_input, user_id="default", top_k=5):
         """获取与当前输入相关的记忆
@@ -180,7 +191,14 @@ class StructuredMemorySystem:
         # 收集所有记忆单元
         all_memories = []
         for mem_type, memories in user_memories.items():
-            all_memories.extend(memories)
+            # 跳过conversations类型，因为它存储的是对话历史，不是MemoryUnit对象
+            if mem_type == "conversations":
+                continue
+            
+            for mem in memories:
+                # 确保mem是MemoryUnit对象
+                if hasattr(mem, 'relevance_score'):
+                    all_memories.append(mem)
         
         # 按相关度分数降序排序
         all_memories.sort(key=lambda x: x.relevance_score, reverse=True)
@@ -206,15 +224,16 @@ class StructuredMemorySystem:
             for mem_type in user_memories:
                 user_memories[mem_type] = []
     
-    def add_conversation_turn(self, user_id="default", user_input="", ai_response=""):
+    def add_conversation_turn(self, user_id="default", user_input="", ai_response="", session_id=None):
         """添加一轮对话到记忆系统
         
         Args:
             user_id: 用户ID
             user_input: 用户输入内容
             ai_response: AI回复内容
+            session_id: 会话ID，用于区分不同的对话会话
         """
-        # 添加用户输入到短期记忆
+        # 添加到短期记忆（兼容旧版本）
         self.add_memory(
             user_id=user_id,
             content=user_input,
@@ -222,10 +241,38 @@ class StructuredMemorySystem:
             metadata={"role": "user"}
         )
         
-        # 添加AI回复到短期记忆
         self.add_memory(
             user_id=user_id,
             content=ai_response,
             memory_type="short_term",
             metadata={"role": "assistant"}
         )
+        
+        # 如果提供了会话ID，也添加到对应会话的历史中
+        if session_id:
+            user_memories = self.get_user_memories(user_id)
+            
+            # 如果用户记忆中没有conversations键，添加它
+            if "conversations" not in user_memories:
+                user_memories["conversations"] = {}
+            
+            # 如果会话不存在，创建它
+            if session_id not in user_memories["conversations"]:
+                user_memories["conversations"][session_id] = []
+            
+            # 添加用户输入到会话历史
+            user_memories["conversations"][session_id].append({
+                "role": "user",
+                "content": user_input
+            })
+            
+            # 添加AI回复到会话历史
+            user_memories["conversations"][session_id].append({
+                "role": "assistant",
+                "content": ai_response
+            })
+            
+            # 限制会话历史的长度，防止内存占用过大
+            max_conversation_length = 40  # 最多保存40轮对话
+            if len(user_memories["conversations"][session_id]) > max_conversation_length:
+                user_memories["conversations"][session_id] = user_memories["conversations"][session_id][-max_conversation_length:]
