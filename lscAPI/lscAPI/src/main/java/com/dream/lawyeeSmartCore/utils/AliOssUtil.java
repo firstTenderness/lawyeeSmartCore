@@ -35,17 +35,9 @@ public class AliOssUtil {
             PutObjectResult result = ossClient.putObject(putObjectRequest);
             url="https://"+BUCKET_NAME+"."+ENDPOINT.substring(ENDPOINT.lastIndexOf("/")+1)+"/"+objectName;
         } catch (OSSException oe) {
-            System.out.println("Caught an OSSException, which means your request made it to OSS, "
-                    + "but was rejected with an error response for some reason.");
-            System.out.println("Error Message:" + oe.getErrorMessage());
-            System.out.println("Error Code:" + oe.getErrorCode());
-            System.out.println("Request ID:" + oe.getRequestId());
-            System.out.println("Host ID:" + oe.getHostId());
+            // 处理OSS异常
         } catch (ClientException ce) {
-            System.out.println("Caught an ClientException, which means the client encountered "
-                    + "a serious internal problem while trying to communicate with OSS, "
-                    + "such as not being able to access the network.");
-            System.out.println("Error Message:" + ce.getMessage());
+            // 处理客户端异常
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -65,22 +57,21 @@ public class AliOssUtil {
         OSS ossClient=new OSSClientBuilder().build(ENDPOINT,ACCESS_KEY_ID,ACCESS_KEY_SECRET);
         
         try {
-            // 删除文件。
-            ossClient.deleteObject(BUCKET_NAME, objectName);
-            return true;
+            // 检查文件是否存在
+            boolean exists = ossClient.doesObjectExist(BUCKET_NAME, objectName);
+            
+            if (exists) {
+                // 删除文件。
+                ossClient.deleteObject(BUCKET_NAME, objectName);
+                return true;
+            } else {
+                return false;
+            }
         } catch (OSSException oe) {
-            System.out.println("Caught an OSSException, which means your request made it to OSS, "
-                    + "but was rejected with an error response for some reason.");
-            System.out.println("Error Message:" + oe.getErrorMessage());
-            System.out.println("Error Code:" + oe.getErrorCode());
-            System.out.println("Request ID:" + oe.getRequestId());
-            System.out.println("Host ID:" + oe.getHostId());
+            // 处理OSS异常
             return false;
         } catch (ClientException ce) {
-            System.out.println("Caught an ClientException, which means the client encountered "
-                    + "a serious internal problem while trying to communicate with OSS, "
-                    + "such as not being able to access the network.");
-            System.out.println("Error Message:" + ce.getMessage());
+            // 处理客户端异常
             return false;
         } finally {
             if (ossClient != null) {

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dream.lawyeeSmartCore.mapper.EvidenceMapper">
+
+    <!-- 插入证据记录 -->
+    <insert id="insertEvidence" parameterType="com.dream.lawyeeSmartCore.pojo.Evidence" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO evidence (user_id, evidence_type, evidence_url, original_name, description, create_time, update_time)
+        VALUES (#{userId}, #{evidenceType}, #{evidenceUrl}, #{originalName}, #{description}, NOW(), NOW())
+    </insert>
+
+    <!-- 根据用户ID查询证据列表 -->
+    <select id="selectByUserId" parameterType="java.lang.Integer" resultType="com.dream.lawyeeSmartCore.pojo.Evidence">
+        SELECT id, user_id as userId, evidence_type as evidenceType, evidence_url as evidenceUrl, original_name as originalName, description, create_time as createTime, update_time as updateTime
+        FROM evidence
+        WHERE user_id = #{userId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据证据ID查询证据 -->
+    <select id="selectById" parameterType="java.lang.Integer" resultType="com.dream.lawyeeSmartCore.pojo.Evidence">
+        SELECT id, user_id as userId, evidence_type as evidenceType, evidence_url as evidenceUrl, original_name as originalName, description, create_time as createTime, update_time as updateTime
+        FROM evidence
+        WHERE id = #{id}
+    </select>
+
+    <!-- 根据用户ID和证据类型查询证据列表 -->
+    <select id="selectByUserIdAndType" resultType="com.dream.lawyeeSmartCore.pojo.Evidence">
+        SELECT id, user_id as userId, evidence_type as evidenceType, evidence_url as evidenceUrl, original_name as originalName, description, create_time as createTime, update_time as updateTime
+        FROM evidence
+        WHERE user_id = #{userId} AND evidence_type = #{evidenceType}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 更新证据信息 -->
+    <update id="updateEvidence" parameterType="com.dream.lawyeeSmartCore.pojo.Evidence">
+        UPDATE evidence
+        SET evidence_type = #{evidenceType},
+            evidence_url = #{evidenceUrl},
+            original_name = #{originalName},
+            description = #{description},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据证据ID删除证据 -->
+    <delete id="deleteById" parameterType="java.lang.Integer">
+        DELETE FROM evidence
+        WHERE id = #{id}
+    </delete>
+
+    <!-- 根据用户ID删除证据 -->
+    <delete id="deleteByUserId" parameterType="java.lang.Integer">
+        DELETE FROM evidence
+        WHERE user_id = #{userId}
+    </delete>
+
+</mapper>
