@@ -9,14 +9,15 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Data
 public class Result<T> {
-    private Integer code;
-    private String message;
-    private T data;
+    private Integer code;//状态码 0-成功 1-失败
+    private String message;//提示信息
+    private T data;//响应数据
 
+    //成功响应
     public static  <E> Result<E> success(E data){
         return new Result<>(0,"操作成功",data);
     }
-
+    //成功响应,无数据
     public static Result success(){
         return new Result(0,"操作成功",null);
     }

@@ -1,4 +1,4 @@
-package cn.rund.utils;
+package com.dream.lawyeeSmartCore.utils;
 
 
 import java.security.MessageDigest;

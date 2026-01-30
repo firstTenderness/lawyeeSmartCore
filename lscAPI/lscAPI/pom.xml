@@ -31,7 +31,7 @@
 
         <!-- 先不用着，先！ -->
 
-       <!--  mybatis 依赖  角蛙控制数据库
+        <!-- mybatis 依赖  角蛙控制数据库-->
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
             <artifactId>mybatis-spring-boot-starter</artifactId>
@@ -40,19 +40,19 @@
 
 
 
-       PageHelper 分页插件，给 MyBatis 用的
+       <!--PageHelper 分页插件，给 MyBatis 用的-->
         <dependency>
             <groupId>com.github.pagehelper</groupId>
             <artifactId>pagehelper-spring-boot-starter</artifactId>
             <version>1.4.6</version>
         </dependency>
 
-        &lt;!&ndash; mysql依赖 &ndash;&gt;
+        <!-- mysql依赖 -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <version>8.3.0</version>
-        </dependency>-->
+        </dependency>
 
         <!--Lombok：Java 工具库，用注解替代实体类的 get/set/ 构造方法 /toString 等重复代码-->
         <dependency>
@@ -71,6 +71,20 @@
             <groupId>com.auth0</groupId>
             <artifactId>java-jwt</artifactId>
             <version>4.4.0</version>
+        </dependency>
+
+        <!-- javax.annotation-api 依赖，解决@Resource注解问题 -->
+        <dependency>
+            <groupId>javax.annotation</groupId>
+            <artifactId>javax.annotation-api</artifactId>
+            <version>1.3.2</version>
+        </dependency>
+
+        <!--阿里云依赖坐标-->
+        <dependency>
+            <groupId>com.aliyun.oss</groupId>
+            <artifactId>aliyun-sdk-oss</artifactId>
+            <version>3.15.1</version>
         </dependency>
 
     </dependencies>
