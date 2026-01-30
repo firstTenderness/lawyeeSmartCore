@@ -92,42 +92,126 @@
 	});
 		export default {
 		data() {
-			return {
-				item:[
-					"只有微信聊天记录能当证据吗",
-					"合同里写自愿放弃社保，能签吗",
-					"老板方言说扣我工钱，我能维权吗"
-				],
-				btnStyle:[
-						"46px",
-						"1"
-				],
-				inputValue: "",
-				isLoading: false ,// 加载状态
-				chatList:[
-				{ 
-				type: 'user',
-				content: "你好",
-				richContent: "你好"
-				},
-				{
-					type: 'ai',
-					content: "网络异常，无法获取回复",
-					richContent: "网络异常，无法获取回复",
-					loading: false
+				return {
+					item:[
+						"只有微信聊天记录能当证据吗",
+						"合同里写自愿放弃社保，能签吗",
+						"老板方言说扣我工钱，我能维权吗"
+					],
+					btnStyle:[
+							"46px",
+							"1"
+						],
+					inputValue: "",
+					isLoading: false ,// 加载状态
+					loginStatus: false, // 登录状态
+					chatList:[]
+				};
+			},
+		onLoad() {
+			// 页面加载时检查登录状态
+			const userInfo = uni.getStorageSync('userInfo');
+			this.loginStatus = !!userInfo && userInfo.islogin;
+		},
+		onShow() {
+			// 每次页面显示时检查登录状态
+			const userInfo = uni.getStorageSync('userInfo');
+			this.loginStatus = !!userInfo && userInfo.islogin;
+			
+			// 检查是否有图片需要上传
+			const tempImagePath = uni.getStorageSync('tempImagePath');
+			if (tempImagePath) {
+				console.log('接收到图片路径：', tempImagePath);
+				// 调用上传图片方法
+				this.uploadImage(tempImagePath);
+				// 上传完成后清除临时存储
+				uni.removeStorageSync('tempImagePath');
+			}
+			
+			// 检查是否有临时问题需要处理
+			const tempQuestion = uni.getStorageSync('tempQuestion');
+			const tempSessionId = uni.getStorageSync('tempSessionId');
+			if (tempQuestion && tempSessionId) {
+				
+				// 存储会话ID
+				uni.setStorageSync('currentSessionId', tempSessionId);
+				// 清除临时存储
+				uni.removeStorageSync('tempQuestion');
+				uni.removeStorageSync('tempSessionId');
+				// 清空当前聊天列表
+				this.chatList = [];
+				// 从历史记录中获取对应的回答
+				const records = uni.getStorageSync('chatRecords') || [];
+				const record = records.find(r => r.sessionId === tempSessionId);
+				if (record) {
+					// 添加用户消息
+					this.chatList.push({
+						type: 'user',
+						content: tempQuestion,
+						richContent: tempQuestion
+					});
+					// 添加AI消息
+					this.chatList.push({
+						type: 'ai',
+						content: record.answer,
+						richContent: this.convertMarkdownToHtml(record.answer),
+						loading: false
+					});
+					
+					// 同步历史对话到智能体记忆系统
+					this.syncHistoryToAgent(tempQuestion, record.answer, tempSessionId);
+				} else {
+					// 如果没有找到记录，只添加用户消息
+					this.chatList.push({
+						type: 'user',
+						content: tempQuestion,
+						richContent: tempQuestion
+					});
 				}
-			]
-			};
+				// 滚动到最新消息
+				this.$nextTick(() => {
+					uni.pageScrollTo({
+						scrollTop: 99999,
+						duration: 300
+					});
+				});
+			}
 		},
 		methods: {
 			// 快速提问（点击猜你想问选项）
 			handleQuickQuestion(question) {
+				// 检查登录状态
+				if (!this.loginStatus) {
+					uni.showToast({
+					    title: '请先登录后再使用对话功能',
+					    icon: 'none',
+					    duration: 2000 // 让提示框显示2秒
+					  });
+					  // 延迟2秒后再跳转，确保用户能看到提示
+					  setTimeout(() => {
+					    uni.switchTab({ url: '/pages/my/my' });
+					  }, 2000);
+					return;
+				}
 				this.inputValue = question;
 				this.sendQuestion();
 			},
 					
 				// 发送问题到API
 			async sendQuestion() {
+				// 检查登录状态
+				if (!this.loginStatus) {
+					uni.showToast({
+					    title: '请先登录后再使用对话功能',
+					    icon: 'none',
+					    duration: 2000 // 让提示框显示2秒
+					  });
+					  // 延迟2秒后再跳转，确保用户能看到提示
+					  setTimeout(() => {
+					    uni.switchTab({ url: '/pages/my/my' });
+					  }, 2000);
+					return;
+				}
 				const question = this.inputValue.trim();
 				if (!question) {
 					uni.showToast({ title: "请输入你的法律问题", icon: "none" });
@@ -164,6 +248,19 @@
 				});
 				
 				try {
+					// 构建请求数据
+					const reqData = {
+						user_input: question,
+						user_id: (uni.getStorageSync('userInfo')?.userId || "anonymous_user").toString(),
+						stream: false // 保持false，先获取完整结果
+					};
+					
+					// 只有当currentSessionId存在时才添加session_id字段
+					const currentSessionId = uni.getStorageSync('currentSessionId');
+					if (currentSessionId) {
+						reqData.session_id = currentSessionId;
+					}
+					
 					// 发送请求获取完整响应
 					const res = await uni.request({
 						url: "http://localhost:8000/chat", // 本地API地址（确保和服务端端口一致）
@@ -171,11 +268,7 @@
 						header: {
 							"Content-Type": "application/json"
 						},
-						data: {
-							user_input: question,
-							user_id: uni.getStorageSync('userInfo')?.userId || "anonymous_user",
-							stream: false // 保持false，先获取完整结果
-						}
+						data: reqData
 					});
 					
 					console.log(res);
@@ -187,6 +280,56 @@
 						const answer = res.data.response || "暂无相关法律解答";
 						// 使用simulateStreamOutput方法实现流式输出
 						await this.simulateStreamOutput(loadingMsgIndex - 1, answer);
+						
+						// 保存聊天历史
+						const userInfo = uni.getStorageSync('userInfo');
+						
+						if (userInfo && userInfo.userId) {
+							console.log('开始保存聊天历史');
+							try {
+								const saveRes = await uni.request({
+									url: "http://localhost:8080/api/chat/history/save",
+									method: "POST",
+									header: {
+										"Content-Type": "application/x-www-form-urlencoded"
+									},
+									data: {
+										userId: userInfo.userId.toString(),
+										question: question,
+										answer: answer
+									}
+								});
+								console.log('保存聊天历史响应:', saveRes);
+								// 保存到本地存储，方便历史记录跳转时使用
+								const currentSessionId = uni.getStorageSync('currentSessionId');
+								if (currentSessionId) {
+									const chatRecords = uni.getStorageSync('chatRecords') || [];
+									// 检查是否已存在该会话的记录
+									const existingIndex = chatRecords.findIndex(r => r.sessionId === currentSessionId);
+									if (existingIndex >= 0) {
+										// 更新现有记录
+										chatRecords[existingIndex] = {
+											sessionId: currentSessionId,
+											question: question,
+											answer: answer
+										};
+									} else {
+										// 添加新记录
+										chatRecords.push({
+											sessionId: currentSessionId,
+											question: question,
+											answer: answer
+										});
+									}
+									// 保存到本地存储
+									uni.setStorageSync('chatRecords', chatRecords);
+								}
+							} catch (saveError) {
+								console.error("保存聊天历史失败:", saveError);
+							}
+						} else {
+							console.log('用户信息不完整，跳过保存聊天历史');
+						}
 					} else {
 						// 请求失败，直接显示错误信息
 					const errorMsg = this.convertMarkdownToHtml(`请求失败，请稍后再试（错误码：${res.statusCode}）`);
@@ -359,6 +502,136 @@
 					
 					// 开始逐字输出
 					typeNextChar();
+				});
+			},
+			// 同步历史对话到智能体记忆系统
+			syncHistoryToAgent(question, answer, sessionId) {
+				// 构建请求数据
+				const reqData = {
+					user_input: question,
+					user_id: (uni.getStorageSync('userInfo')?.userId || "anonymous_user").toString(),
+					session_id: sessionId,
+					stream: false
+				};
+				
+				// 发送请求到智能体的API，触发记忆系统更新
+				uni.request({
+					url: "http://localhost:8000/chat",
+					method: "POST",
+					header: {
+						"Content-Type": "application/json"
+					},
+					data: reqData,
+					success: (res) => {
+						console.log('同步历史对话到智能体记忆系统成功:', res);
+					},
+					fail: (err) => {
+						console.error('同步历史对话到智能体记忆系统失败:', err);
+					}
+				});
+			},
+			// 上传图片到API
+			uploadImage(imagePath) {
+				if (!this.loginStatus) {
+					uni.showToast({
+					    title: '请先登录后再使用图片上传功能',
+					    icon: 'none',
+					    duration: 2000
+					  });
+					  setTimeout(() => {
+					    uni.switchTab({ url: '/pages/my/my' });
+					  }, 2000);
+					return;
+				}
+				
+				this.btnStyle[0]="66px"
+				this.btnStyle[1]="0.6"
+				this.isLoading = true;
+				
+				// 添加用户消息：扫描文件
+				this.chatList.push({
+					type: 'user',
+					content: '扫描文件',
+					richContent: '扫描文件'
+				});
+				
+				// 添加AI加载中消息
+				this.chatList.push({
+					type: 'ai',
+					content: '',
+					loading: true
+				});
+				const loadingMsgIndex = this.chatList.length;
+				
+				// 滚动到最新消息
+				this.$nextTick(() => {
+					uni.pageScrollTo({
+						scrollTop: 99999,
+						duration: 300
+					});
+				});
+				
+				uni.uploadFile({
+					url: 'http://localhost:8000/chat/image',
+					filePath: imagePath,
+					name: 'images',
+					formData: {
+						text: '我这合同对吗？',
+						stream: "false"
+					},
+					header: {
+						'Content-Type': 'multipart/form-data'
+					},
+					success: (uploadRes) => {
+						try {
+							console.log(uploadRes);
+							const res = JSON.parse(uploadRes.data);
+							if (res.response) {
+								// 使用simulateStreamOutput方法实现流式输出
+								this.simulateStreamOutput(loadingMsgIndex - 1, res.response);
+							} else {
+								const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
+								this.$set(this.chatList, loadingMsgIndex - 1, {
+									type: 'ai',
+									content: '请求失败，无响应数据',
+									richContent: errorMsg,
+									loading: false
+								});
+							}
+						} catch (error) {
+							console.error('解析响应失败:', error);
+							const errorMsg = this.convertMarkdownToHtml('响应格式错误，请稍后再试');
+							this.$set(this.chatList, loadingMsgIndex - 1, {
+								type: 'ai',
+								content: '响应格式错误，请稍后再试',
+								richContent: errorMsg,
+								loading: false
+							});
+						}
+					},
+					fail: (err) => {
+						console.error('上传失败:', err);
+						const errorMsg = this.convertMarkdownToHtml(`上传失败，请稍后再试（错误：${err.errMsg}）`);
+						this.$set(this.chatList, loadingMsgIndex - 1, {
+							type: 'ai',
+							content: `上传失败，请稍后再试（错误：${err.errMsg}）`,
+							richContent: errorMsg,
+							loading: false
+						});
+					},
+					complete: () => {
+						this.btnStyle[0]="46px"
+						this.btnStyle[1]="1"
+						this.isLoading = false;
+						
+						// 再次滚动到最新消息
+						this.$nextTick(() => {
+							uni.pageScrollTo({
+								scrollTop: 99999,
+								duration: 300
+							});
+						});
+					}
 				});
 			}
 		}

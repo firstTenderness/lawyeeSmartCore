@@ -22,7 +22,7 @@
 		<view class="components" :style="{'--o':comStyle.opacity,'--z':comStyle.zIndex}">
 			<view class="contract" id="con" :style="{'--d':conStyle.display}">
 				<view class="options">
-					<view class="content" v-for="(data,index) in contract">
+					<view class="content" v-for="(data,index) in contract" @click="conPlay(index)">
 						<image :src="data.src" mode="widthFix"></image>
 						<view class="title">
 							{{data.str}}
@@ -141,17 +141,16 @@
 					this.comStyle.opacity=1
 					this.comStyle.zIndex=0
 				}
-				console.log(index);
 					
 				if(index==0){
 					this.conStyle.display="block"
 				}else if(index==1){
 					this.diaStyle.display="block"
 				}else if(index==2){
-					uni.navigateTo({
-						url: '/pages/evidence/evidence'
-					})
-				}else if(index==3){
+				uni.navigateTo({
+					url: '/pages/evidence/evidence'
+				})
+			}else if(index==3){
 					uni.navigateTo({
 						url: '/pages/bricsLaw/bricsLaw'
 					})
@@ -170,6 +169,60 @@
 				this.comStyle.zIndex=-50
 								
 				this.diaStyle.display="none"
+			},
+			conPlay(index){
+				console.log(index);
+				if(index==0){
+					// 点击拍照按钮时触发
+				    uni.chooseImage({
+				      count: 1, // 只拍1张
+				      sizeType: ['original'], // 原图
+				      sourceType: ['camera'], // 直接调用相机
+				      success: (res) => {
+				        // res.tempFilePaths[0] 就是拍照得到的临时图片路径
+				        const tempFilePath = res.tempFilePaths[0];
+				        console.log('拍照成功，图片路径：', tempFilePath);
+				        // 存储图片路径到全局存储
+				        uni.setStorageSync('tempImagePath', tempFilePath);
+				        // 跳转到home页面
+				        uni.switchTab({
+				          url: '/pages/home/home'
+				        });
+				      }
+				    });
+				}else if (index==1){
+					uni.chooseImage({
+					    count:1,
+					    sourceType:['album'],
+					    success:res=>{
+					      const imgPath = res.tempFilePaths[0]
+					      console.log('相册图片路径：',imgPath)
+					      // 存储图片路径到全局存储
+					      uni.setStorageSync('tempImagePath', imgPath);
+					      // 跳转到home页面
+					      uni.switchTab({
+							url: '/pages/home/home'
+						});
+					}
+					})
+				}else if(index==2){
+					// 选择微信聊天记录中的图片
+					wx.chooseMessageFile({
+						count: 1,
+						type: 'image',
+						success: (res) => {
+							const tempFilePath = res.tempFiles[0].path;
+							console.log('微信图片路径：', tempFilePath);
+							// 存储图片路径到全局存储
+							uni.setStorageSync('tempImagePath', tempFilePath);
+							// 跳转到home页面
+							uni.switchTab({
+								url: '/pages/home/home'
+							});
+						}
+					});
+				}
+				this.hideModalCon()
 			}
 		}
 	}
@@ -180,7 +233,7 @@
 <style lang="scss">
 	page{
 		position: relative;
-		overflow: hidden;
+		// overflow: hidden;
 		height: 100vh;
 	}
 	.global-bg{

@@ -5,8 +5,12 @@
 			历史对话
 		</view>
 		<view class="record_box">
-			<view v-for="(str,index) in records" :key="index" class="card">
-				{{str}}
+			<view v-if="records.length === 0" class="empty">
+				暂无历史对话记录
+			</view>
+			<view v-for="(record, index) in records" :key="index" class="card" @click="handleRecordClick(record)">
+				<view class="question">{{record.question}}</view>
+				<view class="time">{{formatTime(record.createTime)}}</view>
 			</view>
 		</view>
 	</view>
@@ -16,69 +20,100 @@
 	export default {
 		data() {
 			return {
-				records:[
-					"老板拖欠工资电话不接咋办？",
-					"在建筑工地受伤后，老板只付了医药费，后续..",
-					"公司说我是'临时工'不给交社保，我该怎么争取"
-				]
+				records:[]
 			};
 		},
 		onLoad() {
-			// 我就先预留了，设置几个假的先
-			//this.getCardData();
+
+		},
+		onShow() {
+			this.getChatHistory();
 		},
 		methods: {
+			// 格式化时间
+			formatTime(timeStr) {
+				if (!timeStr) return '';
+				const date = new Date(timeStr);
+				return date.toLocaleString('zh-CN', {
+					year: 'numeric',
+					month: '2-digit',
+					day: '2-digit',
+					hour: '2-digit',
+					minute: '2-digit'
+				});
+			},
 			
-			async getCardData() {
-		
+			// 获取聊天历史
+			async getChatHistory() {
+				const userInfo = uni.getStorageSync('userInfo');
+				if (!userInfo || !userInfo.userId) {
+					uni.showToast({ title: '请先登录', icon: 'none' });
+					return;
+				}
+				
 				uni.showLoading({
 					title: '加载中...'
-				})
+				});
 				
 				try {
-					// 发送请求
+					// 发送请求获取聊天历史
 					const res = await uni.request({
-						url: '#', // 接口地址
-						method: 'GET', // 请求方式：GET/POST 二选一
-						data: { // GET传参-请求参数，无参数可以删掉这个属性
-							type: 'tools',
-							version: 1
-						}
-						
-					})
-					
-					//接收数据
-					const result = res[1].data; 
-					console.log('接口返回的数据', result);
-					if(result.code === 200){ // 接口成功的状态码，按后端实际的写
-						this.records = result.data; // 把后端返回的数据赋值给数组，页面自动渲染
-					}else{
-						uni.showToast({ title: result.msg, icon: 'none' })
+						url: 'http://localhost:8080/api/chat/history/list',
+						method: 'GET',
+						data: {
+						userId: userInfo.userId.toString()
 					}
+					});
+
 					
+					
+					if (res.statusCode === 200 && res.data && res.data.code === 0) {
+						// 成功获取聊天历史
+						this.records = res.data.data || [];
+						// 保存到本地存储，方便历史记录跳转时使用
+						uni.setStorageSync('chatRecords', this.records);
+					} else {
+						console.log('获取历史记录失败，响应:', res.data);
+						uni.showToast({ title: '获取历史记录失败', icon: 'none' });
+					}
 				} catch (err) {
-					
-					console.log('请求失败', err);
-					uni.showToast({ title: '网络异常，请重试', icon: 'none' })
+					console.error('获取聊天历史失败:', err);
+					uni.showToast({ title: '网络异常，请重试', icon: 'none' });
 				} finally {
-					
 					uni.hideLoading();
 				}
-			}
+			},
+			
+			// 点击历史记录
+				handleRecordClick(record) {
+					
+					// 可以跳转到对话页并加载该会话
+					uni.setStorageSync('tempQuestion', record.question);
+					uni.setStorageSync('tempSessionId', record.sessionId);
+					
+					uni.switchTab({
+						url: '/pages/home/home',
+					});
+				}
 		}
 	}
 </script>
 
 <style lang="scss">
 	page{
+		background-color: #D7FAFF;
 		overflow: hidden;
-		height: 100vh;
 	}
 	.global-bg{
 		background: none;
 		background-color: #EEF7F8 !important;
+		min-height: 100vh;
 		max-height: 100vh;
-		overflow: hidden;
+		overflow-y: auto;
+		box-sizing: border-box;
+	}
+	.record_box{
+		padding-bottom: 80px;
 	}
 	
 	.global-bg .title{
@@ -100,20 +135,48 @@
 		gap: 9px;
 	}
 	
-	.global-bg .record_box .card{
-		width: 344px;
-		height: 36px;
-		border-radius: 10px;
+	.global-bg .record_box .empty{
+			width: 344px;
+			height: 100px;
+			border-radius: 10px;
+			background-color: #fff;
+			box-shadow: 0 0 20px -16px #000;
+			font-size: 0.9rem;
+			color: #999;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			margin-top: 20px;
+		}
 		
+		.global-bg .record_box .card{
+			width: 344px;
+			min-height: 60px;
+			border-radius: 10px;
+			background-color: #fff;
+			box-shadow: 0 0 20px -16px #000;
+			font-size: 0.9rem;
+			padding: 10px 12px;
+			margin-top: 9px;
+			box-sizing: border-box;
+			cursor: pointer;
+			transition: background-color 0.3s;
+		}
 		
-		background-color: #fff;
-		box-shadow: 0 0 20px -16px #000;
+		.global-bg .record_box .card:hover{
+			background-color: #f5f5f5;
+		}
 		
-		font-size: 0.9rem;
-		padding-left: 9px;
-		line-height: 36px;
+		.global-bg .record_box .card .question{
+			line-height: 1.4;
+			margin-bottom: 8px;
+			color: #333;
+			font-size: 14px;
+		}
 		
-		box-sizing: border-box;
-		
-	}
+		.global-bg .record_box .card .time{
+			font-size: 12px;
+			color: #999;
+			text-align: right;
+		}
 </style>

@@ -1,32 +1,22 @@
 {
 	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
 		{
-			"path": "pages/home/home"
-			
-		},
-		{
-			"path": "pages/tools/tools"
-		},
-		{
-			"path": "pages/register/register"
-			
-		},
-		{
-			"path": "pages/my/my"
-		},
-		{
-			"path": "pages/login/login"
-			
-		},
-		{
+			"path": "pages/evidence/evidence"
+		},{
 			"path": "pages/records/records"
-			
 		},
 		{
 			"path": "pages/bricsLaw/bricsLaw"
 		},
 		{
-			"path": "pages/evidence/evidence"
+			"path": "pages/home/home"
+		},
+		{
+			"path": "pages/tools/tools"
+		},
+		
+		{
+			"path": "pages/my/my"
 		}
 		
 		

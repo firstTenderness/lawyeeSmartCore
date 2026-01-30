@@ -5,8 +5,7 @@
 	<view class="global-bg">
 	
 		<view class="user">
-			<image :src="user.head" mode="widthFix"></image>
-	
+			<image :src="user.avatar" mode="widthFix" />
 			<view class="user_name" v-if="!user.islogin">
 				<view class="text">
 					请登录您的账号
@@ -15,13 +14,14 @@
 					登录后可体验更多服务
 				</view>
 			</view>
-			<view class="user_name" v-else>
+			<view class="user_name_r" v-else>
 				{{user.username}}
 			</view>
 	
-			<view class="login-btn" @click="goLogin">
-				{{user.islogin ? '退出登录' : '注册/登录'}}
-			</view>
+			
+		<button class="login-btn" @click="goLogin" v-if="!user.islogin">
+			快捷登录
+		</button>
 		</view>
 		
 		<view class="options">
@@ -30,8 +30,28 @@
 			:id="'option—_' + index"
 			class="card">
 				<image :src="data.src" mode="widthFix"></image>
-				<view class="title">
-					{{data.title}}
+				<!-- 修正引号冲突，v-if 条件用单引号包裹字符串 -->
+				  <view class="title" @click="backLogin" v-if="data.title === '退出登录'">
+				    {{data.title}}
+				  </view>
+				  <view class="title" v-else>
+				    {{data.title}}
+				  </view>
+			</view>
+		</view>
+		
+		<view class="pop_root" v-if="isHidden">
+			<view class="pop_content">
+				<view class="pot_top">授权登录窗口</view>
+				<button class="pop_avatar" open-type="chooseAvatar" @chooseavatar="getAvatar">
+					<image class="pop_img" :src="logData.avatar" v-if="logData.avatar"></image>
+					<view v-else>头像选择</view>
+				</button>
+				<input class="pop_name" type="nickname" placeholder="输入昵称" @blur="getName">
+				
+				<view class="pop_bot">
+					<view class="btn" @click="potNo">取消</view>
+					<view class="btn log_btn" @click="potYes">确定</view>
 				</view>
 			</view>
 		</view>
@@ -43,7 +63,8 @@
 		data() {
 			return {
 				user:{
-					head:"/static/my/head.png",
+					userId:"",
+					avatar:"/static/my/head.png",
 					username:"",
 					islogin: false
 				},
@@ -70,24 +91,173 @@
 					},
 					{
 						src:"/static/my/Upload.png",
-						title:"退出"
+						title:"退出登录"
 					},
 				]
-				
+				,
+				isHidden:false,
+				logData:{
+					avatar:"",
+					username:""
+				}
 			};
 		},
 		methods: {
 			goLogin() {
-				if (this.user.islogin) {
-				  // 退出登录
-				  this.user.islogin = false;
-				  this.user.name = '';
-				  this.user.head = '';
-				  uni.setStorageSync('userInfo', ''); // 清除缓存
-				} else {
-				  // 跳转到登录页
-				  uni.navigateTo({ url: '/pages/login/login' });
+				
+				uni.login({
+					success:res=>{
+						if (res.code) {
+							  // 将 code 传给你的后端接口				
+							uni.request({
+								url: "http://localhost:8080/user/login",
+								method: "POST", // 必须POST，不能GET
+								header: {
+								  "Content-Type": "application/json" // 必须加这个头，告诉后端是JSON
+								},
+								data: { code: res.code }, // 必须是JSON对象，传code即可
+								success: (result) => {
+									if(result.data.data!=null){	
+										
+										this.user.islogin = true;
+										this.user.userId= result.data.data.id
+										this.user.username = result.data.data.username;
+										this.user.avatar = result.data.data.userPic;
+										uni.setStorageSync('userInfo', this.user);
+										uni.showToast({ title: "微信授权成功" , icon: 'success' });
+									}else{
+										uni.showToast({ title: result.data.message , icon: 'error' });
+										this.isHidden=true
+									}
+								},
+								fail: (err) => {
+									console.error("请求失败：", err);
+								}
+							});
+						} else {
+							console.error('获取凭证失败：' + res.errMsg);
+						}
+					},
+					fail: (err) => {
+						console.error('调用 uni.login 失败：', err);
+					}
+				})
+				
+				  
+				
+			},
+			backLogin(){
+				// 退出登录
+				this.user.islogin = false;
+				this.user.username = '';
+				this.user.avatar = '/static/my/head.png';
+				uni.setStorageSync('userInfo', ''); // 清除缓存
+				uni.showToast({ title: '已退出登录', icon: 'success' });
+			}
+			,
+			potNo(){
+				this.isHidden=false
+				this.logData.avatar=""
+				this.logData.username=""
+				this.logData.password=""
+			},
+			getAvatar(e){
+				// console.log(e.target.avatarUrl);
+				this.logData.avatar=e.target.avatarUrl
+			},
+			getName(e){
+				console.log(e);
+				
+				this.logData.username=e.detail.value.trim();
+			}
+			,
+			potYes(){
+				console.log(this.logData);
+				if(!this.logData.avatar){
+					uni.showToast({icon:"error",title:"头像未设置", duration: 1500 })
+					return
+				}else if(!this.logData.username){	
+					uni.showToast({icon:"error",title:"昵称未设置", duration: 1500 })
+					return
 				}
+				
+				
+				
+				
+				
+				// 先上传头像到阿里云OSS
+				uni.uploadFile({
+					url: 'http://localhost:8080/user/upload/avatar',
+					filePath: this.logData.avatar,
+					name: 'file',
+					header: {
+						'Content-Type': 'multipart/form-data'
+					},
+					success: (uploadRes) => {
+						try {
+							const res = JSON.parse(uploadRes.data);
+							if (res.code === 0 && res.data) {
+								const ossAvatarUrl = res.data;
+								console.log('头像上传成功，OSS地址：', ossAvatarUrl);
+								
+								// 上传成功后，调用注册接口
+								uni.login({
+									success:res=>{
+										if (res.code) {
+											  // 将 code 传给你的后端接口											
+											uni.request({
+												url: "http://localhost:8080/user/register",
+												method: "POST",
+												header: {
+													// 关键：设置表单提交的 Content-Type
+													"Content-Type": "application/x-www-form-urlencoded"
+												},
+												data: {
+													avatarUrl: ossAvatarUrl,
+													username: this.logData.username,
+													weCode: res.code// 这里传你的参数
+												},
+												success: (result) => {
+													console.log("注册结果：", result.data);
+													if(result.data.code==0){
+														this.isHidden=false
+														this.user.islogin = true;
+														this.user.username = this.logData.username;
+														this.user.avatar = ossAvatarUrl;
+														uni.setStorageSync('userInfo', this.user);
+														uni.showToast({ title: "微信授权成功" , icon: 'success' });
+														
+													}else{
+														uni.showToast({ title: result.data.message , icon: 'success' });
+													}
+												},
+												fail: (err) => {
+													console.error("请求失败：", err);
+												}
+											});
+										} else {
+											console.error('获取凭证失败：' + res.errMsg);
+										}
+									},
+									fail: (err) => {
+										console.error('调用 uni.login 失败：', err);
+									}
+								});
+							} else {
+								console.error('头像上传失败：', res.message || '未知错误');
+								uni.showToast({ title: '头像上传失败，请重试', icon: 'none' });
+							}
+						} catch (e) {
+							console.error('解析上传响应失败：', e);
+							uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+						}
+					},
+					fail: (err) => {
+						console.error('头像上传失败：', err);
+						uni.showToast({ title: '头像上传失败，请重试', icon: 'none' });
+					}
+				});
+				
 			}
 		},
 		onLoad() {
@@ -126,6 +296,7 @@
 		margin-left: 1rem;
 		width: 48px;
 		height: auto;
+		border-radius: 50%;
 	}
 	
 	.user .user_name{
@@ -135,6 +306,12 @@
 		// margin-right: 3rem;
 		
 	}
+	.user .user_name_r{
+		margin-left: 20rpx;
+		font-size: 45rpx;
+		font-weight: 700;
+	}
+	
 	.user .user_name .text{
 		font-size: 15px;
 		font-weight: 700;
@@ -145,7 +322,7 @@
 	}
 	
 	.user .login-btn{
-		width: 78px;
+		width: 88px;
 		height: 30px;
 		border-radius: 16px;
 		
@@ -198,9 +375,83 @@
 		margin-right: 10px;
 	}
 	
+	.pop_root{
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background: #0000008c;
+		z-index: 1000;
+		
+	}
+	
+	.pop_content{
+		position: fixed;
+		bottom: 0;
+		right: 0;
+		left: 0;
+		// height: 300rpx;
+		background:white;
+		
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		border-radius: 30rpx 30rpx 0 0;
+		padding-bottom: 30rpx;
+	}
+	
+	.pot_top{
+		font-size: 48rpx;
+		margin-top: 30rpx;
+	}
+	
+	.pop_avatar{
+		width: 180rpx;
+		height: 180rpx;
+		border-radius: 50%;
+		background: gray;
+		font-size: 30rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin: 30rpx;
+		padding: 0;
+		color: #fff;
+	}
+	
+	.pop_img{
+		width: 100%;
+		height: 100%;
+	}
+	
+	.pop_name{
+		width: 300rpx;
+		border: 1px solid gray;
+		border-radius: 25rpx;
+		padding: 5rpx 20rpx;
+		text-align: center;
+		margin-bottom: 30rpx;
+	}
 	
 	
+	.pop_bot{
+		display: flex;
+	}
 	
+	.btn{
+		width: 150rpx;
+		height: 50rpx;
+		line-height: 50rpx;
+		border: 1px solid gray;
+		border-radius: 20rpx;
+		text-align: center;
+	}
 	
+	.log_btn{
+		background-color: #6FD0E0;
+		color: #fff;
+		margin-left: 60rpx;
+	}
 	
 </style>

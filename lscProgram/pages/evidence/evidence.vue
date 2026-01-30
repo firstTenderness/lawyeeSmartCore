@@ -1,41 +1,70 @@
 <template>
-	<title-bar title="证据收纳盒" img="" BackPage="/pages/tools/tools" isTabBar="true"></title-bar>
-	<view class="global-bg">
-		
-		<view class="card">
-			<view class="card-header">
-				<image class="avatar" src="/static/home/robot.png" mode="widthFix"></image>
+		<title-bar title="证据收纳盒" img="" BackPage="/pages/tools/tools" isTabBar="true"></title-bar>
+		<view class="global-bg">
 			
-				<view class="title">AI法律助手</view>	
+			<view class="card">
+				<view class="card-header">
+					<image class="avatar" src="/static/home/robot.png" mode="widthFix"></image>
+				
+					<view class="title">AI法律助手</view>	
+				</view>
+				<view class="greeting">
+						Hi~，我是你的AI公益律师——法意智核，我们
+						support聊天记录、文档、音频等多种证据材料，
+						为您生成合规证据清单。
+				</view>
 			</view>
-			<view class="greeting">
-					Hi~，我是你的AI公益律师——法意智核，我们
-					支持聊天记录、文档、音频等多种证据材料，
-					为您生成合规证据清单。
-			</view>
-		</view>
-		
-		
-		<view class="tools">
-			<view class="tool_card">
-				<view class="option" v-for="(data,index) in options" :id="'card_' + index">
-					<image :src="data.src" mode="widthFix"></image>
-					<view class="title">
-						{{data.str}}
+			
+			<!-- 证据列表 -->
+			<view class="evidence_list" v-if="evidenceList.length > 0">
+				<view class="list_title">我的证据</view>
+				<view class="evidence_item" v-for="(evidence, index) in evidenceList" :key="index">
+					<image :src="evidence.evidenceUrl" mode="aspectFit" class="evidence_image" @click="previewImage(evidence.evidenceUrl)"></image>
+					<view class="evidence_info">
+						<view class="evidence_name">{{generateEvidenceDescription(evidence)}}</view>
+						<view class="evidence_type">{{getEvidenceTypeText(evidence.evidenceType)}}</view>
+						<view class="evidence_time">{{formatTime(evidence.createTime)}}</view>
 					</view>
 				</view>
 			</view>
-			<view class="text">
-				选择收集方式
+			
+			<!-- 空状态 -->
+			<view class="empty_state" v-else-if="!isLoading && evidenceList.length === 0">
+				<image src="/static/evidence/empty.png" mode="widthFix"></image>
+				<view class="empty_text">暂无证据记录</view>
+				<view class="empty_hint">点击下方按钮开始收集证据</view>
+			</view>
+			
+			<!-- 加载状态 -->
+			<view class="loading_state" v-if="isLoading">
+				<view class="loading"></view>
+				<view class="loading_text">加载中...</view>
+			</view>
+			
+			
+			
+			<view class="tools">
+				<view class="tool_card">
+					<view class="option" v-for="(data,index) in options" :id="'card_' + index" @click="optionPlay(index)">
+						<image :src="data.src" mode="widthFix"></image>
+						<view class="title">
+							{{data.str}}
+						</view>
+					</view>
+				</view>
+				<view class="text">
+					选择收集方式
+				</view>
 			</view>
 		</view>
-	</view>
-</template>
+	</template>
 
 <script>
 	export default {
 		data() {
 			return {
+				evidenceList: [],
+				isLoading: false,
 				options:[
 					{
 						src:"/static/evidence/1-1.png",
@@ -55,24 +84,214 @@
 					},
 				]
 			};
+		},
+		methods:{
+			optionPlay(index){
+				// 获取用户信息
+				const userInfo = uni.getStorageSync('userInfo');
+				if (!userInfo || !userInfo.userId) {
+					uni.showToast({ title: '请先登录', icon: 'none' });
+					return;
+				}
+				const userId = userInfo.userId;
+				
+				if(index==0){
+					// 拍照
+					uni.chooseImage({
+					  count: 1, // 只拍1张
+					  sizeType: ['original'], // 原图
+					  sourceType: ['camera'], // 直接调用相机
+					  success: (res) => {
+					    const tempFilePath = res.tempFilePaths[0];
+					    console.log('拍照成功，图片路径：', tempFilePath);
+					    
+					    // 上传证据
+					    this.uploadEvidence(tempFilePath, userId, 'photo');
+					  },
+					});
+				}else if(index==1){
+					// 音频
+					uni.showToast({ title: '功能开发中', icon: 'none' });
+				}else if(index==2){
+					// 文档
+					uni.showToast({ title: '功能开发中', icon: 'none' });
+				}else{
+					// 本地图片
+					uni.chooseImage({
+					    count:1,
+					    sourceType:['album'],
+					    success:res=>{
+					      const imgPath = res.tempFilePaths[0]
+					      console.log('相册图片路径：',imgPath)
+					      // 上传证据
+					      this.uploadEvidence(imgPath, userId, 'image');
+					     }
+					})
+				}
+			},
+			// 生成证据的AI简单说明
+			generateEvidenceDescription(evidence) {
+				// 简单的AI描述逻辑，实际项目中可以调用真实的AI接口
+				const typeMap = {
+					'photo': '照片证据',
+					'image': '图片证据',
+					'audio': '音频证据',
+					'document': '文档证据'
+				};
+				
+				// 获取文件扩展名
+				const fileName = evidence.originalName;
+				const ext = fileName.split('.').pop().toLowerCase();
+				
+				// 根据文件类型生成描述
+				let description = typeMap[evidence.evidenceType] || '证据材料';
+				
+				// 根据扩展名添加更具体的描述
+				if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+					description += ' - 图片文件';
+				} else if (['pdf', 'doc', 'docx', 'txt'].includes(ext)) {
+					description += ' - 文档文件';
+				} else if (['mp3', 'wav', 'm4a'].includes(ext)) {
+					description += ' - 音频文件';
+				}
+				
+				// 限制长度为20个字
+				if (description.length > 20) {
+					description = description.substring(0, 17) + '...';
+				}
+				
+				return description;
+			},
+			// 上传证据到后端
+			uploadEvidence(filePath, userId, evidenceType) {
+				uni.showLoading({ title: '上传中...' });
+				uni.uploadFile({
+					url: 'http://localhost:8080/api/evidence/upload',
+					filePath: filePath,
+					name: 'file',
+					header: {
+						'Content-Type': 'multipart/form-data'
+					},
+					formData: {
+						userId: userId,
+						evidenceType: evidenceType
+					},
+					success: (uploadRes) => {
+						try {
+							const res = JSON.parse(uploadRes.data);
+							if (res.code === 0 && res.data) {
+								console.log('证据上传成功：', res.data);
+								uni.showToast({ title: '证据上传成功', icon: 'success' });
+								// 上传成功后刷新证据列表
+								this.getEvidenceList();
+							} else {
+								console.error('证据上传失败：', res.message || '未知错误');
+								uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+							}
+						} catch (e) {
+							console.error('解析上传响应失败：', e);
+							uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+						}
+					},
+					fail: (err) => {
+						console.error('证据上传失败：', err);
+						uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+					},
+					complete: () => {
+						uni.hideLoading();
+					}
+				});
+			},
+			// 获取证据列表
+			getEvidenceList() {
+				const userInfo = uni.getStorageSync('userInfo');
+				if (!userInfo || !userInfo.userId) {
+					return;
+				}
+				const userId = userInfo.userId;
+				
+				this.isLoading = true;
+				uni.request({
+					url: 'http://localhost:8080/api/evidence/list',
+					method: 'GET',
+					data: {
+						userId: userId
+					},
+					success: (res) => {
+						try {
+							if (res.statusCode === 200 && res.data && res.data.code === 0) {
+								this.evidenceList = res.data.data || [];
+								console.log('获取证据列表成功：', this.evidenceList);
+							} else {
+								console.error('获取证据列表失败：', res.data?.message || '未知错误');
+							}
+						} catch (e) {
+							console.error('解析响应失败：', e);
+						}
+					},
+					fail: (err) => {
+						console.error('请求失败：', err);
+					},
+					complete: () => {
+						this.isLoading = false;
+					}
+				});
+			},
+			// 格式化时间
+			formatTime(timeStr) {
+				if (!timeStr) return '';
+				const date = new Date(timeStr);
+				return date.toLocaleString('zh-CN', {
+					year: 'numeric',
+					month: '2-digit',
+					day: '2-digit',
+					hour: '2-digit',
+					minute: '2-digit'
+				});
+			},
+			// 获取证据类型文本
+			getEvidenceTypeText(type) {
+				const typeMap = {
+					'photo': '拍照',
+					'image': '本地图片',
+					'audio': '音频',
+					'document': '文档'
+				};
+				return typeMap[type] || type;
+			},
+			// 预览图片
+			previewImage(url) {
+				uni.previewImage({
+					urls: [url],
+					current: 0
+				});
+			}
+		},
+		// 页面加载时获取证据列表
+		onShow() {
+			this.getEvidenceList();
 		}
 	}
 </script>
 
 <style lang="scss">
 	page{
-		overflow: hidden;
-		height: 100vh;
-	}
+			min-height: 100vh;
+			background-color: #EEF7F8;
+		}
 	.global-bg{
-		background: none;
-		background-color: #EEF7F8;
-		display: flex;
-		justify-content: center;
-		flex-wrap: wrap;
-		max-height: 100vh;
-		overflow: hidden;
-	}
+			background: none;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			
+			background-color: #EEF7F8 !important;
+			min-height: 100vh;
+			overflow-y: auto;
+			box-sizing: border-box;
+			padding-bottom: 160px; /* 为底部工具栏留出空间 */
+			padding-top: 20px;
+		}
 	
 	
 	// 信息卡样式
@@ -110,20 +329,22 @@
 	
 	
 	.tools{
-		width: 351px;
-		height: 130px;
-		background-color: #fff;
-		
-		position: fixed;
-		bottom: 10px;
-		// left: 0;
-		// right: 0;
-		
-		border-radius: 12px;
-		box-shadow: 0 0 10px -3px #000;
-		padding-top: 30px;
-		
-	}
+			width: 100%;
+			max-width: 351px;
+			height: 130px;
+			background-color: #fff;
+			
+			position: fixed;
+			bottom: 0;
+			left: 0;
+			right: 0;
+			margin: 0 auto;
+			
+			border-radius: 12px 12px 0 0;
+			box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+			padding-top: 30px;
+			
+		}
 	
 	.tool_card{
 		display: flex;
@@ -145,10 +366,128 @@
 	}
 	
 	.tools .text{
-		width: 100%;
-		text-align: center;
+			width: 100%;
+			text-align: center;
+			
+			position: absolute;
+			bottom: 20px;
+		}
 		
-		position: absolute;
-		bottom: 20px;
-	}
-</style>
+		/* 证据列表样式 */
+		.evidence_list{
+			width: 100%;
+			max-width: 351px;
+			padding: 0 20px;
+			margin-top: 20px;
+			box-sizing: border-box;
+			align-self: center;
+		}
+		
+		.list_title{
+			font-size: 18px;
+			font-weight: 600;
+			margin-bottom: 15px;
+			color: #333;
+		}
+		
+		.evidence_item{
+			background-color: #fff;
+			border-radius: 10px;
+			padding: 15px;
+			margin-bottom: 15px;
+			box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		
+		.evidence_image{
+				width: 100%;
+				height: 200px;
+				border-radius: 8px;
+				object-fit: contain;
+				background-color: #f5f5f5;
+				cursor: pointer;
+			}
+		
+		.evidence_info{
+			display: flex;
+			flex-direction: column;
+			gap: 5px;
+		}
+		
+		.evidence_name{
+			font-size: 16px;
+			font-weight: 500;
+			color: #333;
+		}
+		
+		.evidence_type{
+			font-size: 14px;
+			color: #666;
+			background-color: #f0f0f0;
+			width: fit-content;
+			padding: 2px 8px;
+			border-radius: 10px;
+		}
+		
+		.evidence_time{
+			font-size: 12px;
+			color: #999;
+		}
+		
+		/* 空状态样式 */
+		.empty_state{
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			margin-top: 60px;
+			gap: 15px;
+		}
+		
+		.empty_state image{
+			width: 120px;
+			height: auto;
+		}
+		
+		.empty_text{
+			font-size: 16px;
+			font-weight: 500;
+			color: #666;
+		}
+		
+		.empty_hint{
+			font-size: 14px;
+			color: #999;
+		}
+		
+		/* 加载状态样式 */
+		.loading_state{
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			margin-top: 60px;
+			gap: 15px;
+		}
+		
+		.loading{
+			width: 40px;
+			height: 40px;
+			border: 3px solid #f3f3f3;
+			border-top: 3px solid #1890ff;
+			border-radius: 50%;
+			animation: spin 1s linear infinite;
+		}
+		
+		@keyframes spin {
+			0% { transform: rotate(0deg); }
+			100% { transform: rotate(360deg); }
+		}
+		
+		.loading_text{
+			font-size: 14px;
+			color: #666;
+		}
+	</style>
