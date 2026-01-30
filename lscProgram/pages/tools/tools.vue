@@ -147,10 +147,10 @@
 				}else if(index==1){
 					this.diaStyle.display="block"
 				}else if(index==2){
-				uni.navigateTo({
-					url: '/pages/evidence/evidence'
-				})
-			}else if(index==3){
+					uni.navigateTo({
+						url: '/pages/evidence/evidence'
+					})
+				}else if(index==3){
 					uni.navigateTo({
 						url: '/pages/bricsLaw/bricsLaw'
 					})

@@ -25,12 +25,14 @@
 						<view class="evidence_type">{{getEvidenceTypeText(evidence.evidenceType)}}</view>
 						<view class="evidence_time">{{formatTime(evidence.createTime)}}</view>
 					</view>
+					<view class="evidence_actions">
+						<view class="delete_btn" @click="showDeleteConfirm(evidence)">删除</view>
+					</view>
 				</view>
 			</view>
 			
 			<!-- 空状态 -->
 			<view class="empty_state" v-else-if="!isLoading && evidenceList.length === 0">
-				<image src="/static/evidence/empty.png" mode="widthFix"></image>
 				<view class="empty_text">暂无证据记录</view>
 				<view class="empty_hint">点击下方按钮开始收集证据</view>
 			</view>
@@ -103,7 +105,6 @@
 					  sourceType: ['camera'], // 直接调用相机
 					  success: (res) => {
 					    const tempFilePath = res.tempFilePaths[0];
-					    console.log('拍照成功，图片路径：', tempFilePath);
 					    
 					    // 上传证据
 					    this.uploadEvidence(tempFilePath, userId, 'photo');
@@ -122,7 +123,6 @@
 					    sourceType:['album'],
 					    success:res=>{
 					      const imgPath = res.tempFilePaths[0]
-					      console.log('相册图片路径：',imgPath)
 					      // 上传证据
 					      this.uploadEvidence(imgPath, userId, 'image');
 					     }
@@ -131,7 +131,16 @@
 			},
 			// 生成证据的AI简单说明
 			generateEvidenceDescription(evidence) {
-				// 简单的AI描述逻辑，实际项目中可以调用真实的AI接口
+				// 优先使用智能体生成的名称
+				if (evidence.originalName && evidence.originalName !== '') {
+					// 限制长度为20个字
+					if (evidence.originalName.length > 20) {
+						return evidence.originalName.substring(0, 17) + '...';
+					}
+					return evidence.originalName;
+				}
+				
+				// 如果没有智能体生成的名称，使用默认逻辑
 				const typeMap = {
 					'photo': '照片证据',
 					'image': '图片证据',
@@ -165,39 +174,78 @@
 			// 上传证据到后端
 			uploadEvidence(filePath, userId, evidenceType) {
 				uni.showLoading({ title: '上传中...' });
+				
+				// 首先上传图片给智能体，获取图片名称
 				uni.uploadFile({
-					url: 'http://localhost:8080/api/evidence/upload',
+					url: 'http://localhost:8000/chat/image',
 					filePath: filePath,
-					name: 'file',
+					name: 'images',
+					formData: {
+						text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
+						stream: "false"
+					},
 					header: {
 						'Content-Type': 'multipart/form-data'
 					},
-					formData: {
-						userId: userId,
-						evidenceType: evidenceType
-					},
-					success: (uploadRes) => {
+					success: (aiRes) => {
 						try {
-							const res = JSON.parse(uploadRes.data);
-							if (res.code === 0 && res.data) {
-								console.log('证据上传成功：', res.data);
-								uni.showToast({ title: '证据上传成功', icon: 'success' });
-								// 上传成功后刷新证据列表
-								this.getEvidenceList();
+							const aiResponse = JSON.parse(aiRes.data);
+							
+							// 提取AI生成的图片名称
+							let originalName = '';
+							if (aiResponse && aiResponse.response) {
+								// 从AI响应中提取图片名称
+								originalName = aiResponse.response.trim();
+								// 限制长度为20个字
+								if (originalName.length > 20) {
+									originalName = originalName.substring(0, 20);
+								}
 							} else {
-								console.error('证据上传失败：', res.message || '未知错误');
-								uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+								// 如果AI没有生成名称，使用默认名称
+								originalName = '证据_' + Date.now();
 							}
+							
+							// 然后上传证据到后端，使用AI生成的名称
+							uni.uploadFile({
+								url: 'http://localhost:8080/api/evidence/upload',
+								filePath: filePath,
+								name: 'file',
+								header: {
+									'Content-Type': 'multipart/form-data'
+								},
+								formData: {
+									userId: userId,
+									evidenceType: evidenceType,
+									originalName: originalName
+								},
+								success: (uploadRes) => {
+									try {
+										const res = JSON.parse(uploadRes.data);
+										if (res.code === 0 && res.data) {
+											uni.showToast({ title: '证据上传成功', icon: 'success' });
+											// 上传成功后刷新证据列表
+											this.getEvidenceList();
+										} else {
+											uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+										}
+									} catch (e) {
+										uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+									}
+								},
+								fail: (err) => {
+									uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+								},
+								complete: () => {
+									uni.hideLoading();
+								}
+							});
 						} catch (e) {
-							console.error('解析上传响应失败：', e);
-							uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+							uni.showToast({ title: '获取图片名称失败，请重试', icon: 'none' });
+							uni.hideLoading();
 						}
 					},
 					fail: (err) => {
-						console.error('证据上传失败：', err);
-						uni.showToast({ title: '上传失败，请重试', icon: 'none' });
-					},
-					complete: () => {
+						uni.showToast({ title: '获取图片名称失败，请重试', icon: 'none' });
 						uni.hideLoading();
 					}
 				});
@@ -221,7 +269,7 @@
 						try {
 							if (res.statusCode === 200 && res.data && res.data.code === 0) {
 								this.evidenceList = res.data.data || [];
-								console.log('获取证据列表成功：', this.evidenceList);
+								
 							} else {
 								console.error('获取证据列表失败：', res.data?.message || '未知错误');
 							}
@@ -264,6 +312,52 @@
 				uni.previewImage({
 					urls: [url],
 					current: 0
+				});
+			},
+			// 显示删除确认对话框
+			showDeleteConfirm(evidence) {
+				uni.showModal({
+					title: '确认删除',
+					content: '确定要删除这个证据吗？删除后无法恢复。',
+					confirmText: '删除',
+					cancelText: '取消',
+					confirmColor: '#FF3B30',
+					success: (res) => {
+						if (res.confirm) {
+							this.deleteEvidence(evidence.id);
+						}
+					}
+				});
+			},
+			// 删除证据
+			deleteEvidence(evidenceId) {
+				uni.showLoading({ title: '删除中...' });
+				uni.request({
+					url: 'http://localhost:8080/api/evidence/delete?id=' + evidenceId,
+					method: 'DELETE',
+					success: (res) => {
+						try {
+							if (res.statusCode === 200 && res.data && res.data.code === 0) {
+								console.log('证据删除成功');
+								uni.showToast({ title: '删除成功', icon: 'success' });
+								// 删除成功后刷新证据列表
+								this.getEvidenceList();
+							} else {
+								console.error('证据删除失败：', res.data?.message || '未知错误');
+								uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+							}
+						} catch (e) {
+							console.error('解析响应失败：', e);
+							uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+						}
+					},
+					fail: (err) => {
+						console.error('请求失败：', err);
+						uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+					},
+					complete: () => {
+						uni.hideLoading();
+					}
 				});
 			}
 		},
@@ -335,16 +429,16 @@
 			background-color: #fff;
 			
 			position: fixed;
-			bottom: 0;
+			bottom: 10px;
 			left: 0;
 			right: 0;
 			margin: 0 auto;
 			
-			border-radius: 12px 12px 0 0;
+			border-radius: 12px;
 			box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
 			padding-top: 30px;
 			
-		}
+	}
 	
 	.tool_card{
 		display: flex;
@@ -391,15 +485,16 @@
 		}
 		
 		.evidence_item{
-			background-color: #fff;
-			border-radius: 10px;
-			padding: 15px;
-			margin-bottom: 15px;
-			box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-		}
+				background-color: #fff;
+				border-radius: 10px;
+				padding: 15px;
+				margin-bottom: 15px;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				position: relative;
+			}
 		
 		.evidence_image{
 				width: 100%;
@@ -432,9 +527,32 @@
 		}
 		
 		.evidence_time{
-			font-size: 12px;
-			color: #999;
-		}
+				font-size: 12px;
+				color: #999;
+			}
+			
+			/* 证据操作按钮样式 */
+			.evidence_actions{
+				position: absolute;
+				bottom: 10px;
+				right: 10px;
+				display: flex;
+				gap: 10px;
+			}
+			
+			.delete_btn{
+				background-color: #FF3B30;
+				color: #fff;
+				font-size: 12px;
+				padding: 4px 10px;
+				border-radius: 12px;
+				cursor: pointer;
+				opacity: 0.8;
+			}
+			
+			.delete_btn:hover{
+				opacity: 1;
+			}
 		
 		/* 空状态样式 */
 		.empty_state{
