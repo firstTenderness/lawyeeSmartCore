@@ -15,8 +15,9 @@ public interface UserSevice{
      * @param avatarUrl 用户头像地址
      * @param username 用户名
      * @param wxOpenid 微信openid
+     * @return 新注册的用户对象
      */
-    void register(String avatarUrl, String username, String wxOpenid);
+    User register(String avatarUrl, String username, String wxOpenid);
 
     /**
      * 根据微信openid查询用户

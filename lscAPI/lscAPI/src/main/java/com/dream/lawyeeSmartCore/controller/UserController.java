@@ -19,9 +19,6 @@ import java.util.Map;
 @RequestMapping("/user")
 @Validated
 public class UserController {
-
-
-
     @Autowired
     private UserSevice userSevice;
     @Autowired
@@ -48,10 +45,10 @@ public class UserController {
         String openid = wxOpenid.getOpenid(weCode);
         if (openid == null) return Result.error("获取openid失败");
 
-        User user = userSevice.findByOpenid(openid.trim());
-        if (user == null || user.getWx_openid() != openid) {//未占用 //注册
-            userSevice.register(avatarUrl, username, openid);
-            return Result.success("成功添加");
+        User user = userSevice.findByOpenid(Md5Util.getMD5String(openid.trim()));
+        if (user == null) {//未占用 //注册
+            User newUser = userSevice.register(avatarUrl, username, openid);
+            return Result.success(newUser);
         } else return Result.error("注册有问题，请联系客服");//占用
     }
 

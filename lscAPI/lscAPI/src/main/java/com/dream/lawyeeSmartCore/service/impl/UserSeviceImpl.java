@@ -21,9 +21,11 @@ public class UserSeviceImpl implements UserSevice {
 
     //根据微信openid注册用户
     @Override
-    public void register(String avatarUrl, String username, String wxOpenid) {
+    public User register(String avatarUrl, String username, String wxOpenid) {
         String md5String = Md5Util.getMD5String(wxOpenid);
         userMapper.add(avatarUrl,username,md5String);
+        // 注册成功后查询并返回新用户
+        return userMapper.findByOpenid(md5String);
     }
 
     /**
