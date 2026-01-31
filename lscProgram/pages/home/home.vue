@@ -74,7 +74,7 @@
 	// 导入代码高亮样式
 	import 'highlight.js/styles/github.css';
 	// 导入API服务
-	import { callApi, uploadFile } from '../../services/updataApi';
+	import API from '../../services/api';
 	
 	// 配置marked库
 	marked.setOptions({
@@ -264,69 +264,85 @@
 					}
 					
 					// 发送请求获取完整响应
-					const res = await callApi('/chat', 'POST', reqData);
+					const res = await uni.request({
+						url: API.chat.send,
+						method: 'POST',
+						header: {
+							'Content-Type': 'application/json'
+						},
+						data: reqData
+					});
 					
-					console.log(res);
 					
 					// 处理API响应
-					if (res.response) {
-						// API返回的格式应该是 { response: "回复内容" }
-						const answer = res.response || "暂无相关法律解答";
-						// 使用simulateStreamOutput方法实现流式输出
-						await this.simulateStreamOutput(loadingMsgIndex - 1, answer);
+					if (res.statusCode === 200) {
+						const resData = res.data;
+						if (resData.response) {
+							// API返回的格式应该是 { response: "回复内容" }
+							const answer = resData.response || "暂无相关法律解答";
+							// 使用simulateStreamOutput方法实现流式输出
+							await this.simulateStreamOutput(loadingMsgIndex - 1, answer);
+							
+							// 保存聊天历史
+							const userInfo = uni.getStorageSync('userInfo');
+							
 						
-						// 保存聊天历史
-						const userInfo = uni.getStorageSync('userInfo');
-						
-					
-						if (userInfo && userInfo.userId) {
-					
-							try {
-								const saveRes = await callApi('/api/chat/history/save', 'POST', {
-									userId: userInfo.userId,
-									question: question,
-									answer: answer
-								});
-								console.log('保存聊天历史响应:', saveRes);
-								// 保存到本地存储，方便历史记录跳转时使用
-								const currentSessionId = uni.getStorageSync('currentSessionId');
-								if (currentSessionId) {
-									const chatRecords = uni.getStorageSync('chatRecords') || [];
-									// 检查是否已存在该会话的记录
-									const existingIndex = chatRecords.findIndex(r => r.sessionId === currentSessionId);
-									if (existingIndex >= 0) {
-										// 更新现有记录
-										chatRecords[existingIndex] = {
-											sessionId: currentSessionId,
-											question: question,
-											answer: answer
-										};
-									} else {
-										// 添加新记录
-										chatRecords.push({
-											sessionId: currentSessionId,
-											question: question,
-											answer: answer
-										});
+							if (userInfo && userInfo.userId) {
+							
+								try {
+									const saveRes = await uni.request({
+										url: `${API.chat.saveHistory}?userId=${userInfo.userId}&question=${encodeURIComponent(question)}&answer=${encodeURIComponent(answer)}`,
+										method: 'POST'
+									});
+									// 保存到本地存储，方便历史记录跳转时使用
+									const currentSessionId = uni.getStorageSync('currentSessionId');
+									if (currentSessionId) {
+										const chatRecords = uni.getStorageSync('chatRecords') || [];
+										// 检查是否已存在该会话的记录
+										const existingIndex = chatRecords.findIndex(r => r.sessionId === currentSessionId);
+										if (existingIndex >= 0) {
+											// 更新现有记录
+											chatRecords[existingIndex] = {
+												sessionId: currentSessionId,
+												question: question,
+												answer: answer
+											};
+										} else {
+											// 添加新记录
+											chatRecords.push({
+												sessionId: currentSessionId,
+												question: question,
+												answer: answer
+											});
+										}
+										// 保存到本地存储
+										uni.setStorageSync('chatRecords', chatRecords);
 									}
-									// 保存到本地存储
-									uni.setStorageSync('chatRecords', chatRecords);
+								} catch (saveError) {
+									console.error("保存聊天历史失败:", saveError);
 								}
-							} catch (saveError) {
-								console.error("保存聊天历史失败:", saveError);
+							} else {
+								console.log('用户信息不完整，跳过保存聊天历史');
 							}
 						} else {
-							console.log('用户信息不完整，跳过保存聊天历史');
+							// 请求失败，直接显示错误信息
+							const errorMsg = this.convertMarkdownToHtml(`请求失败，请稍后再试`);
+							this.$set(this.chatList, loadingMsgIndex - 1, {
+								type: 'ai',
+								content: `请求失败，请稍后再试`,
+								richContent: errorMsg,
+								loading: false
+							});
 						}
 					} else {
 						// 请求失败，直接显示错误信息
-					const errorMsg = this.convertMarkdownToHtml(`请求失败，请稍后再试（错误码：${res.statusCode}）`);
-					this.$set(this.chatList, loadingMsgIndex - 1, {
-						type: 'ai',
-						content: `请求失败，请稍后再试（错误码：${res.statusCode}）`,
-						richContent: errorMsg,
-						loading: false
-					});
+						const errorMsg = this.convertMarkdownToHtml(`请求失败，请稍后再试（错误码：${res.statusCode}）`);
+						this.$set(this.chatList, loadingMsgIndex - 1, {
+							type: 'ai',
+							content: `请求失败，请稍后再试（错误码：${res.statusCode}）`,
+							richContent: errorMsg,
+							loading: false
+						});
 					}
 				} catch (error) {
 					console.error("API请求失败:", error);
@@ -504,8 +520,14 @@
 				
 				// 发送请求到智能体的API，触发记忆系统更新
 				try {
-					const res =  callApi('/chat', 'POST', reqData);
-					console.log('同步历史对话到智能体记忆系统成功:', res);
+					const res =  uni.request({
+						url: API.chat.send,
+						method: 'POST',
+						header: {
+							'Content-Type': 'application/json'
+						},
+						data: reqData
+					});
 				} catch (err) {
 					console.error('同步历史对话到智能体记忆系统失败:', err);
 				}
@@ -514,13 +536,13 @@
 			async uploadImage(imagePath) {
 				if (!this.loginStatus) {
 					uni.showToast({
-					    title: '请先登录后再使用图片上传功能',
-					    icon: 'none',
-					    duration: 2000
-					  });
-					  setTimeout(() => {
-					    uni.switchTab({ url: '/pages/my/my' });
-					  }, 2000);
+						title: '请先登录后再使用图片上传功能',
+						icon: 'none',
+						duration: 2000
+					});
+					setTimeout(() => {
+						uni.switchTab({ url: '/pages/my/my' });
+					}, 2000);
 					return;
 				}
 				
@@ -552,24 +574,33 @@
 				});
 				
 				try {
-					// 使用uploadFile函数上传图片，通过云函数转运
-					const uploadRes = await uploadFile(imagePath, '/chat/image', {
-						text: '总结，简单的回复图片内容，发现漏洞点及时指出给用户',
-						stream: "false"
+					// 直接使用uni.uploadFile上传图片
+					const uploadRes = await uni.uploadFile({
+						url: API.chat.uploadImage,
+						filePath: imagePath,
+						name: 'images',
+						formData: {
+							text: '总结，简单的回复图片内容，发现漏洞点及时指出给用户',
+							stream: "false"
+						}
 					});
 					
-					
-					if (uploadRes.response) {
-						// 使用simulateStreamOutput方法实现流式输出
-						this.simulateStreamOutput(loadingMsgIndex - 1, uploadRes.response);
+					if (uploadRes.statusCode === 200) {
+						const resultData = JSON.parse(uploadRes.data);
+						if (resultData.response) {
+							// 使用simulateStreamOutput方法实现流式输出
+							this.simulateStreamOutput(loadingMsgIndex - 1, resultData.response);
+						} else {
+							const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
+							this.$set(this.chatList, loadingMsgIndex - 1, {
+								type: 'ai',
+								content: '请求失败，无响应数据',
+								richContent: errorMsg,
+								loading: false
+							});
+						}
 					} else {
-						const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
-						this.$set(this.chatList, loadingMsgIndex - 1, {
-							type: 'ai',
-							content: '请求失败，无响应数据',
-							richContent: errorMsg,
-							loading: false
-						});
+						throw new Error(`Upload Error ${uploadRes.statusCode}`);
 					}
 				} catch (error) {
 					console.error('上传失败:', error);

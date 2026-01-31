@@ -62,7 +62,7 @@
 	</template>
 
 <script>
-	import { callApi, uploadFile } from '../../services/updataApi';
+	import API from '../../services/api';
 export default {
 	data() {
 		return {
@@ -178,37 +178,57 @@ export default {
 
 			try {
 				// 首先上传图片给智能体，获取图片名称
-				const uploadResult = await uploadFile(filePath, '/chat/image', {
-					text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
-					stream: "false"
+				const uploadResult = await uni.uploadFile({
+					url: API.chat.uploadImage,
+					filePath: filePath,
+					name: 'images',
+					formData: {
+						text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
+						stream: "false"
+					}
 				});
 				
-				console.log(uploadResult);
 				// 提取AI生成的图片名称
 				let originalName = '';
-				if (uploadResult && uploadResult.response) {
-					// 从AI响应中提取图片名称
-					originalName = uploadResult.response.trim();
-					// 限制长度为20个字
-					if (originalName.length > 20) {
-						originalName = originalName.substring(0, 20);
+				if (uploadResult.statusCode === 200) {
+					const resultData = JSON.parse(uploadResult.data);
+					if (resultData.response) {
+						// 从AI响应中提取图片名称
+						originalName = resultData.response.trim();
+						// 限制长度为20个字
+						if (originalName.length > 20) {
+							originalName = originalName.substring(0, 20);
+						}
+					} else {
+						// 如果AI没有生成名称，使用默认名称
+						originalName = '证据_' + Date.now();
 					}
 				} else {
-					// 如果AI没有生成名称，使用默认名称
+					// 如果上传失败，使用默认名称
 					originalName = '证据_' + Date.now();
 				}
 
 				// 然后上传证据到后端，使用AI生成的名称
-				const evidenceUploadResult = await uploadFile(filePath, '/api/evidence/upload', {
-					userId: userId,
-					evidenceType: evidenceType,
-					originalName: originalName
+				const evidenceUploadResult = await uni.uploadFile({
+					url: API.evidence.upload,
+					filePath: filePath,
+					name: 'file',
+					formData: {
+						userId: userId,
+						evidenceType: evidenceType,
+						originalName: originalName
+					}
 				});
 
-				if (evidenceUploadResult.code === 0 && evidenceUploadResult.data) {
-					uni.showToast({ title: '证据上传成功', icon: 'success' });
-					// 上传成功后刷新证据列表
-					this.getEvidenceList();
+				if (evidenceUploadResult.statusCode === 200) {
+					const resultData = JSON.parse(evidenceUploadResult.data);
+					if (resultData.code === 0 && resultData.data) {
+						uni.showToast({ title: '证据上传成功', icon: 'success' });
+						// 上传成功后刷新证据列表
+						this.getEvidenceList();
+					} else {
+						uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+					}
 				} else {
 					uni.showToast({ title: '上传失败，请重试', icon: 'none' });
 				}
@@ -228,13 +248,22 @@ export default {
 
 			this.isLoading = true;
 			try {
-				const res = await callApi('/api/evidence/list', 'GET', {
-					userId: userId
+				const res = await uni.request({
+					url: API.evidence.list,
+					method: 'GET',
+					data: {
+						userId: userId
+					}
 				});
-				if (res.code === 0) {
-					this.evidenceList = res.data || [];
+				if (res.statusCode === 200) {
+					const resData = res.data;
+					if (resData.code === 0) {
+						this.evidenceList = resData.data || [];
+					} else {
+						console.error('获取证据列表失败：', resData.message || '未知错误');
+					}
 				} else {
-					console.error('获取证据列表失败：', res.message || '未知错误');
+					console.error('请求失败：', res.statusCode);
 				}
 			} catch (e) {
 				console.error('请求失败：', e);
@@ -290,16 +319,23 @@ export default {
 		async deleteEvidence(evidenceId) {
 			uni.showLoading({ title: '删除中...' });
 			try {
-				const res = await callApi('/api/evidence/delete', 'DELETE', {
-					id: evidenceId
-				});
-				if (res.code === 0) {
-					console.log('证据删除成功');
-					uni.showToast({ title: '删除成功', icon: 'success' });
-					// 删除成功后刷新证据列表
-					this.getEvidenceList();
+					const res = await uni.request({
+						url: `${API.evidence.delete}?id=${evidenceId}`,
+						method: 'DELETE'
+					});
+				if (res.statusCode === 200) {
+					const resData = res.data;
+					if (resData.code === 0) {
+						console.log('证据删除成功');
+						uni.showToast({ title: '删除成功', icon: 'success' });
+						// 删除成功后刷新证据列表
+						this.getEvidenceList();
+					} else {
+						console.error('证据删除失败：', resData.message || '未知错误');
+						uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+					}
 				} else {
-					console.error('证据删除失败：', res.message || '未知错误');
+					console.error('请求失败：', res.statusCode);
 					uni.showToast({ title: '删除失败，请重试', icon: 'none' });
 				}
 			} catch (e) {

@@ -17,7 +17,7 @@
 </template>
 
 <script>
-	import { callApi } from '../../services/updataApi';
+	import API from '../../services/api';
 	export default {
 		data() {
 			return {
@@ -45,41 +45,49 @@
 			},
 			
 			// 获取聊天历史
-			async getChatHistory() {
-				const userInfo = uni.getStorageSync('userInfo');
-				if (!userInfo || !userInfo.userId) {
-					uni.showToast({ title: '请先登录', icon: 'none' });
-					return;
-				}
-				
-				uni.showLoading({
-					title: '加载中...'
-				});
-				
-				try {
-					// 发送请求获取聊天历史
-					const res = await callApi('/api/chat/history/list', 'GET', {
+		async getChatHistory() {
+			const userInfo = uni.getStorageSync('userInfo');
+			if (!userInfo || !userInfo.userId) {
+				uni.showToast({ title: '请先登录', icon: 'none' });
+				return;
+			}
+			
+			uni.showLoading({
+				title: '加载中...'
+			});
+			
+			try {
+				// 发送请求获取聊天历史
+				const res = await uni.request({
+					url: API.chat.getHistory,
+					method: 'GET',
+					data: {
 						userId: userInfo.userId.toString()
-					});
+					}
+				});
 
-					
-					
-					if (res.code === 0) {
+				if (res.statusCode === 200) {
+					const resData = res.data;
+					if (resData.code === 0) {
 						// 成功获取聊天历史
-						this.records = res.data || [];
+						this.records = resData.data || [];
 						// 保存到本地存储，方便历史记录跳转时使用
 						uni.setStorageSync('chatRecords', this.records);
 					} else {
-						console.log('获取历史记录失败，响应:', res);
+						console.log('获取历史记录失败，响应:', resData);
 						uni.showToast({ title: '获取历史记录失败', icon: 'none' });
 					}
-				} catch (err) {
-					console.error('获取聊天历史失败:', err);
+				} else {
+					console.error('获取聊天历史失败:', res.statusCode);
 					uni.showToast({ title: '网络异常，请重试', icon: 'none' });
-				} finally {
-					uni.hideLoading();
 				}
-			},
+			} catch (err) {
+				console.error('获取聊天历史失败:', err);
+				uni.showToast({ title: '网络异常，请重试', icon: 'none' });
+			} finally {
+				uni.hideLoading();
+			}
+		},
 			
 			// 点击历史记录
 				handleRecordClick(record) {

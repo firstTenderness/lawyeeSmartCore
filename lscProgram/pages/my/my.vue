@@ -59,7 +59,7 @@
 </template>
 
 <script>
-	import { callApi, uploadFile } from '../../services/updataApi';
+	import API from '../../services/api';
 	export default {
 		data() {
 			return {
@@ -105,42 +105,55 @@
 		},
 		methods: {
 			async goLogin() {
-				
-				uni.login({
-					success:async res=>{
-						if (res.code) {
-						  // 将 code 传给你的后端接口						
-							try {
-								const result = await callApi('/user/login', 'POST', { code: res.code });
-								if(result.data!=null){ 									
+			
+			uni.login({
+				success:async res=>{
+					if (res.code) {
+					  // 将 code 传给你的后端接口					
+						try {
+							const result = await uni.request({
+								url: API.user.login,
+								method: 'POST',
+								header: {
+									'Content-Type': 'application/json'
+								},
+								data: { code: res.code }
+							});
+							
+							if (result.statusCode === 200) {
+								const resData = result.data;
+								if(resData.data!=null){ 								
 									this.user.islogin = true;
-									this.user.userId= result.data.id
-									this.user.username = result.data.username;
-									this.user.avatar = result.data.userPic;
+									this.user.userId= resData.data.id
+									this.user.username = resData.data.username;
+									this.user.avatar = resData.data.userPic;
 									uni.setStorageSync('userInfo', this.user);
 									uni.showToast({ title: "微信授权成功" , icon: 'success' });
 								}else{
-									uni.showToast({ title: result.message , icon: 'error' });
+									uni.showToast({ title: resData.message , icon: 'error' });
 									this.isHidden=true
 								}
-							} catch (err) {
-								console.error("请求失败：", err);
-								uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
+							} else {
+								throw new Error(`HTTP Error ${result.statusCode}`);
 							}
-						} else {
-							console.error('获取凭证失败：' + res.errMsg);
-							uni.showToast({ title: "获取凭证失败" , icon: 'error' });
+						} catch (err) {
+							console.error("请求失败：", err);
+							uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
 						}
-					},
-					fail: (err) => {
-						console.error('调用 uni.login 失败：', err);
-						uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
+					} else {
+						console.error('获取凭证失败：' + res.errMsg);
+						uni.showToast({ title: "获取凭证失败" , icon: 'error' });
 					}
-				});
-				
-				  
-				
-			},
+				},
+				fail: (err) => {
+					console.error('调用 uni.login 失败：', err);
+					uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
+				}
+			});
+			
+			  
+			
+		},
 			backLogin() {
 				if (!this.user.islogin)	return;
 				
@@ -168,20 +181,30 @@
 				this.logData.username=e.detail.value.trim();
 			}
 			,
-			async potYes(){
+			async potYes() {
+			
+			if(!this.logData.avatar){
+				uni.showToast({icon:"error",title:"头像未设置", duration: 1500 })
+				return
+			}else if(!this.logData.username){ 
+				uni.showToast({icon:"error",title:"昵称未设置", duration: 1500 })
+				return
+			}
+			// 先上传头像到阿里云OSS
+			try {
+				const uploadRes = await uni.uploadFile({
+					url: API.user.uploadAvatar,
+					filePath: this.logData.avatar,
+					name: 'file',
+					header: {
+						'Content-Type': 'multipart/form-data'
+					}
+				});
 				
-				if(!this.logData.avatar){
-					uni.showToast({icon:"error",title:"头像未设置", duration: 1500 })
-					return
-				}else if(!this.logData.username){ 
-					uni.showToast({icon:"error",title:"昵称未设置", duration: 1500 })
-					return
-				}
-				// 先上传头像到阿里云OSS
-				try {
-					const uploadRes = await uploadFile(this.logData.avatar, '/user/upload/avatar');
-					if (uploadRes.code === 0 && uploadRes.data) {
-						const ossAvatarUrl = uploadRes.data;
+				if (uploadRes.statusCode === 200) {
+					const uploadData = JSON.parse(uploadRes.data);
+					if (uploadData.code === 0 && uploadData.data) {
+						const ossAvatarUrl = uploadData.data;
 						
 						
 						// 上传成功后，调用注册接口
@@ -201,33 +224,48 @@
 							};
 							
 							
-							// 通过云函数转运调用注册接口
-							const result = await callApi('/user/register', 'POST', registerData);
+							// 直接调用注册接口
+							const result = await uni.request({
+								url: API.user.register,
+								method: 'POST',
+								header: {
+									'Content-Type': 'application/x-www-form-urlencoded'
+								},
+								data: registerData
+							});
 							
-							
-							if(result.code==0){
-								this.isHidden=false
-								this.user.islogin = true;
-								this.user.username = this.logData.username;
-								this.user.avatar = ossAvatarUrl;
-								uni.setStorageSync('userInfo', this.user);
-								uni.showToast({ title: "微信授权成功" , icon: 'success' });
-							}else{
-								uni.showToast({ title: result.message || "注册出错" , icon: 'error' });
+							if (result.statusCode === 200) {
+								const resData = result.data;
+								if(resData.code==0){
+									this.isHidden=false
+									this.user.islogin = true;
+									this.user.userId= resData.data.id
+									this.user.username = resData.data.username;
+									this.user.avatar = resData.data.userPic;
+									uni.setStorageSync('userInfo', this.user);
+									uni.showToast({ title: "微信授权成功" , icon: 'success' });
+								}else{
+									uni.showToast({ title: resData.message || "注册出错" , icon: 'error' });
+								}
+							} else {
+								throw new Error(`HTTP Error ${result.statusCode}`);
 							}
 						} else {
 							console.error('获取凭证失败：' + loginRes.errMsg);
 							uni.showToast({ title: '获取凭证失败', icon: 'none' });
 						}
 					} else {
-						console.error('头像上传失败：', uploadRes.message || '未知错误');
+						console.error('头像上传失败：', uploadData.message || '未知错误');
 						uni.showToast({ title: '头像上传失败，请重试', icon: 'none' });
 					}
-				} catch (e) {
-					console.error('操作失败：', e);
-					uni.showToast({ title: '操作失败，请重试', icon: 'none' });
+				} else {
+					throw new Error(`Upload Error ${uploadRes.statusCode}`);
 				}
+			} catch (e) {
+				console.error('操作失败：', e);
+				uni.showToast({ title: '操作失败，请重试', icon: 'none' });
 			}
+		}
 		},
 		onLoad() {
 			// 页面加载时读取缓存的登录状态

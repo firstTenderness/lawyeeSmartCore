@@ -3,5 +3,5 @@
 .env.*
 /node_modules
 manifest.json
-uniCloud-aliyun/database/JQL查询.jql
+uniCloud-aliyun/
 .hbuilderx/
