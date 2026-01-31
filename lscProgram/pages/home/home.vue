@@ -5,7 +5,7 @@
 		<view class="ai-lawyer-page">
 			<view class="card">
 				<view class="card-header">
-					<image class="avatar" src="/static/home/robot.png" mode="widthFix"></image>
+					<image class="avatar" src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/robot.png" mode="widthFix"></image>
 					<view class="title">AI法律助手</view> 		
 				</view>
 				<view class="greeting">
@@ -21,7 +21,7 @@
 						<view class="text">
 							{{item}}
 						</view>
-						<image src="/static/home/Chevrons right.png" mode="widthFix"></image>
+						<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/Chevrons right.png" mode="widthFix"></image>
 					
 				</view>
 			</view> 		
@@ -31,11 +31,11 @@
 				<!-- 用户消息 -->
 				<view class="user" v-if="msg.type === 'user'">
 					<view class="text">{{msg.content}}</view>
-					<image src="/static/my/head.png" mode="widthFix"></image>
+					<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
 				</view>
 				<!-- AI消息（含loading状态） -->
 				<view class="ai" v-else>
-					<image src="/static/my/head.png" mode="widthFix"></image>
+					<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
 					<view class="text">
 						<template v-if="msg.loading">
 							<view class="loading">
@@ -51,7 +51,7 @@
 		</view>
 	</view>
 	<view class="input-box">
-		<image src="/static/home/Mic.png" mode="widthFix"></image>
+		<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/Mic.png" mode="widthFix"></image>
 		<input 
 		  type="text" 
 		  placeholder="请输入你的法律问题..." 
@@ -73,6 +73,8 @@
 	import hljs from 'highlight.js';
 	// 导入代码高亮样式
 	import 'highlight.js/styles/github.css';
+	// 导入API服务
+	import { callApi, uploadFile } from '../../services/updataApi';
 	
 	// 配置marked库
 	marked.setOptions({
@@ -121,7 +123,7 @@
 			// 检查是否有图片需要上传
 			const tempImagePath = uni.getStorageSync('tempImagePath');
 			if (tempImagePath) {
-				console.log('接收到图片路径：', tempImagePath);
+				
 				// 调用上传图片方法
 				this.uploadImage(tempImagePath);
 				// 上传完成后清除临时存储
@@ -262,42 +264,28 @@
 					}
 					
 					// 发送请求获取完整响应
-					const res = await uni.request({
-						url: "http://localhost:8000/chat", // 本地API地址（确保和服务端端口一致）
-						method: "POST",
-						header: {
-							"Content-Type": "application/json"
-						},
-						data: reqData
-					});
+					const res = await callApi('/chat', 'POST', reqData);
 					
 					console.log(res);
 					
 					// 处理API响应
-					if (res.statusCode === 200) {
-						// uni.request返回的res对象包含statusCode和data属性，不是数组
+					if (res.response) {
 						// API返回的格式应该是 { response: "回复内容" }
-						const answer = res.data.response || "暂无相关法律解答";
+						const answer = res.response || "暂无相关法律解答";
 						// 使用simulateStreamOutput方法实现流式输出
 						await this.simulateStreamOutput(loadingMsgIndex - 1, answer);
 						
 						// 保存聊天历史
 						const userInfo = uni.getStorageSync('userInfo');
 						
+					
 						if (userInfo && userInfo.userId) {
-							console.log('开始保存聊天历史');
+					
 							try {
-								const saveRes = await uni.request({
-									url: "http://localhost:8080/api/chat/history/save",
-									method: "POST",
-									header: {
-										"Content-Type": "application/x-www-form-urlencoded"
-									},
-									data: {
-										userId: userInfo.userId.toString(),
-										question: question,
-										answer: answer
-									}
+								const saveRes = await callApi('/api/chat/history/save', 'POST', {
+									userId: userInfo.userId,
+									question: question,
+									answer: answer
 								});
 								console.log('保存聊天历史响应:', saveRes);
 								// 保存到本地存储，方便历史记录跳转时使用
@@ -515,23 +503,15 @@
 				};
 				
 				// 发送请求到智能体的API，触发记忆系统更新
-				uni.request({
-					url: "http://localhost:8000/chat",
-					method: "POST",
-					header: {
-						"Content-Type": "application/json"
-					},
-					data: reqData,
-					success: (res) => {
-						console.log('同步历史对话到智能体记忆系统成功:', res);
-					},
-					fail: (err) => {
-						console.error('同步历史对话到智能体记忆系统失败:', err);
-					}
-				});
+				try {
+					const res =  callApi('/chat', 'POST', reqData);
+					console.log('同步历史对话到智能体记忆系统成功:', res);
+				} catch (err) {
+					console.error('同步历史对话到智能体记忆系统失败:', err);
+				}
 			},
 			// 上传图片到API
-			uploadImage(imagePath) {
+			async uploadImage(imagePath) {
 				if (!this.loginStatus) {
 					uni.showToast({
 					    title: '请先登录后再使用图片上传功能',
@@ -571,68 +551,48 @@
 					});
 				});
 				
-				uni.uploadFile({
-					url: 'http://localhost:8000/chat/image',
-					filePath: imagePath,
-					name: 'images',
-					formData: {
-						text: '我这合同对吗？',
+				try {
+					// 使用uploadFile函数上传图片，通过云函数转运
+					const uploadRes = await uploadFile(imagePath, '/chat/image', {
+						text: '总结，简单的回复图片内容，发现漏洞点及时指出给用户',
 						stream: "false"
-					},
-					header: {
-						'Content-Type': 'multipart/form-data'
-					},
-					success: (uploadRes) => {
-						try {
-							console.log(uploadRes);
-							const res = JSON.parse(uploadRes.data);
-							if (res.response) {
-								// 使用simulateStreamOutput方法实现流式输出
-								this.simulateStreamOutput(loadingMsgIndex - 1, res.response);
-							} else {
-								const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
-								this.$set(this.chatList, loadingMsgIndex - 1, {
-									type: 'ai',
-									content: '请求失败，无响应数据',
-									richContent: errorMsg,
-									loading: false
-								});
-							}
-						} catch (error) {
-							console.error('解析响应失败:', error);
-							const errorMsg = this.convertMarkdownToHtml('响应格式错误，请稍后再试');
-							this.$set(this.chatList, loadingMsgIndex - 1, {
-								type: 'ai',
-								content: '响应格式错误，请稍后再试',
-								richContent: errorMsg,
-								loading: false
-							});
-						}
-					},
-					fail: (err) => {
-						console.error('上传失败:', err);
-						const errorMsg = this.convertMarkdownToHtml(`上传失败，请稍后再试（错误：${err.errMsg}）`);
+					});
+					
+					
+					if (uploadRes.response) {
+						// 使用simulateStreamOutput方法实现流式输出
+						this.simulateStreamOutput(loadingMsgIndex - 1, uploadRes.response);
+					} else {
+						const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
 						this.$set(this.chatList, loadingMsgIndex - 1, {
 							type: 'ai',
-							content: `上传失败，请稍后再试（错误：${err.errMsg}）`,
+							content: '请求失败，无响应数据',
 							richContent: errorMsg,
 							loading: false
 						});
-					},
-					complete: () => {
-						this.btnStyle[0]="46px"
-						this.btnStyle[1]="1"
-						this.isLoading = false;
-						
-						// 再次滚动到最新消息
-						this.$nextTick(() => {
-							uni.pageScrollTo({
-								scrollTop: 99999,
-								duration: 300
-							});
-						});
 					}
-				});
+				} catch (error) {
+					console.error('上传失败:', error);
+					const errorMsg = this.convertMarkdownToHtml(`上传失败，请稍后再试（错误：${error.message}）`);
+					this.$set(this.chatList, loadingMsgIndex - 1, {
+						type: 'ai',
+						content: `上传失败，请稍后再试（错误：${error.message}）`,
+						richContent: errorMsg,
+						loading: false
+					});
+				} finally {
+					this.btnStyle[0]="46px"
+					this.btnStyle[1]="1"
+					this.isLoading = false;
+					
+					// 再次滚动到最新消息
+					this.$nextTick(() => {
+						uni.pageScrollTo({
+							scrollTop: 99999,
+							duration: 300
+						});
+					});
+				}
 			}
 		}
 	}

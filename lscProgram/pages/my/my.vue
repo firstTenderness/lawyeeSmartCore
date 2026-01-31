@@ -19,9 +19,9 @@
 			</view>
 	
 			
-		<button class="login-btn" @click="goLogin" v-if="!user.islogin">
-			快捷登录
-		</button>
+		<view class="login-btn" @click="goLogin" v-if="!user.islogin">
+					快捷登录
+				</view>
 		</view>
 		
 		<view class="options">
@@ -31,7 +31,7 @@
 			class="card">
 				<image :src="data.src" mode="widthFix"></image>
 				<!-- 修正引号冲突，v-if 条件用单引号包裹字符串 -->
-				  <view class="title" @click="backLogin" v-if="data.title === '退出登录'">
+				  <view class="title" @click="backLogin" v-if="data.title === '退出登录' ">
 				    {{data.title}}
 				  </view>
 				  <view class="title" v-else>
@@ -59,38 +59,39 @@
 </template>
 
 <script>
+	import { callApi, uploadFile } from '../../services/updataApi';
 	export default {
 		data() {
 			return {
 				user:{
 					userId:"",
-					avatar:"/static/my/head.png",
+					avatar:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png",
 					username:"",
 					islogin: false
 				},
 				options:[
 					{
-						src:"/static/my/Alert octagon.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/Alert octagon.png",
 						title:"意见反馈"
 					},
 					{
-						src:"/static/my/Book open.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/Book open.png",
 						title:"用户指南"
 					},
 					{
-						src:"/static/my/Help circle.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/Help circle.png",
 						title:"客服中心"
 					},
 					{
-						src:"/static/my/Map.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/Map.png",
 						title:"关于我们"
 					},
 					{
-						src:"/static/my/User.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/User.png",
 						title:"账户设置"
 					},
 					{
-						src:"/static/my/Upload.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/Upload.png",
 						title:"退出登录"
 					},
 				]
@@ -103,54 +104,50 @@
 			};
 		},
 		methods: {
-			goLogin() {
+			async goLogin() {
 				
 				uni.login({
-					success:res=>{
+					success:async res=>{
 						if (res.code) {
-							  // 将 code 传给你的后端接口				
-							uni.request({
-								url: "http://localhost:8080/user/login",
-								method: "POST", // 必须POST，不能GET
-								header: {
-								  "Content-Type": "application/json" // 必须加这个头，告诉后端是JSON
-								},
-								data: { code: res.code }, // 必须是JSON对象，传code即可
-								success: (result) => {
-									if(result.data.data!=null){	
-										
-										this.user.islogin = true;
-										this.user.userId= result.data.data.id
-										this.user.username = result.data.data.username;
-										this.user.avatar = result.data.data.userPic;
-										uni.setStorageSync('userInfo', this.user);
-										uni.showToast({ title: "微信授权成功" , icon: 'success' });
-									}else{
-										uni.showToast({ title: result.data.message , icon: 'error' });
-										this.isHidden=true
-									}
-								},
-								fail: (err) => {
-									console.error("请求失败：", err);
+						  // 将 code 传给你的后端接口						
+							try {
+								const result = await callApi('/user/login', 'POST', { code: res.code });
+								if(result.data!=null){ 									
+									this.user.islogin = true;
+									this.user.userId= result.data.id
+									this.user.username = result.data.username;
+									this.user.avatar = result.data.userPic;
+									uni.setStorageSync('userInfo', this.user);
+									uni.showToast({ title: "微信授权成功" , icon: 'success' });
+								}else{
+									uni.showToast({ title: result.message , icon: 'error' });
+									this.isHidden=true
 								}
-							});
+							} catch (err) {
+								console.error("请求失败：", err);
+								uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
+							}
 						} else {
 							console.error('获取凭证失败：' + res.errMsg);
+							uni.showToast({ title: "获取凭证失败" , icon: 'error' });
 						}
 					},
 					fail: (err) => {
 						console.error('调用 uni.login 失败：', err);
+						uni.showToast({ title: "登录失败，请重试" , icon: 'error' });
 					}
-				})
+				});
 				
 				  
 				
 			},
-			backLogin(){
+			backLogin() {
+				if (!this.user.islogin)	return;
+				
 				// 退出登录
 				this.user.islogin = false;
 				this.user.username = '';
-				this.user.avatar = '/static/my/head.png';
+				this.user.avatar = 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png';
 				uni.setStorageSync('userInfo', ''); // 清除缓存
 				uni.showToast({ title: '已退出登录', icon: 'success' });
 			}
@@ -166,98 +163,70 @@
 				this.logData.avatar=e.target.avatarUrl
 			},
 			getName(e){
-				console.log(e);
+				
 				
 				this.logData.username=e.detail.value.trim();
 			}
 			,
-			potYes(){
-				console.log(this.logData);
+			async potYes(){
+				
 				if(!this.logData.avatar){
 					uni.showToast({icon:"error",title:"头像未设置", duration: 1500 })
 					return
-				}else if(!this.logData.username){	
+				}else if(!this.logData.username){ 
 					uni.showToast({icon:"error",title:"昵称未设置", duration: 1500 })
 					return
 				}
-				
-				
-				
-				
-				
 				// 先上传头像到阿里云OSS
-				uni.uploadFile({
-					url: 'http://localhost:8080/user/upload/avatar',
-					filePath: this.logData.avatar,
-					name: 'file',
-					header: {
-						'Content-Type': 'multipart/form-data'
-					},
-					success: (uploadRes) => {
-						try {
-							const res = JSON.parse(uploadRes.data);
-							if (res.code === 0 && res.data) {
-								const ossAvatarUrl = res.data;
-								console.log('头像上传成功，OSS地址：', ossAvatarUrl);
-								
-								// 上传成功后，调用注册接口
-								uni.login({
-									success:res=>{
-										if (res.code) {
-											  // 将 code 传给你的后端接口											
-											uni.request({
-												url: "http://localhost:8080/user/register",
-												method: "POST",
-												header: {
-													// 关键：设置表单提交的 Content-Type
-													"Content-Type": "application/x-www-form-urlencoded"
-												},
-												data: {
-													avatarUrl: ossAvatarUrl,
-													username: this.logData.username,
-													weCode: res.code// 这里传你的参数
-												},
-												success: (result) => {
-													console.log("注册结果：", result.data);
-													if(result.data.code==0){
-														this.isHidden=false
-														this.user.islogin = true;
-														this.user.username = this.logData.username;
-														this.user.avatar = ossAvatarUrl;
-														uni.setStorageSync('userInfo', this.user);
-														uni.showToast({ title: "微信授权成功" , icon: 'success' });
-														
-													}else{
-														uni.showToast({ title: result.data.message , icon: 'success' });
-													}
-												},
-												fail: (err) => {
-													console.error("请求失败：", err);
-												}
-											});
-										} else {
-											console.error('获取凭证失败：' + res.errMsg);
-										}
-									},
-									fail: (err) => {
-										console.error('调用 uni.login 失败：', err);
-									}
-								});
-							} else {
-								console.error('头像上传失败：', res.message || '未知错误');
-								uni.showToast({ title: '头像上传失败，请重试', icon: 'none' });
+				try {
+					const uploadRes = await uploadFile(this.logData.avatar, '/user/upload/avatar');
+					if (uploadRes.code === 0 && uploadRes.data) {
+						const ossAvatarUrl = uploadRes.data;
+						
+						
+						// 上传成功后，调用注册接口
+						const loginRes = await new Promise((resolve, reject) => {
+							uni.login({
+								success: resolve,
+								fail: reject
+							});
+						});
+						
+						if (loginRes.code) {
+							// 准备注册参数
+							const registerData = {
+								avatarUrl: ossAvatarUrl,
+								username: this.logData.username,
+								weCode: loginRes.code
+							};
+							
+							
+							// 通过云函数转运调用注册接口
+							const result = await callApi('/user/register', 'POST', registerData);
+							
+							
+							if(result.code==0){
+								this.isHidden=false
+								this.user.islogin = true;
+								this.user.username = this.logData.username;
+								this.user.avatar = ossAvatarUrl;
+								uni.setStorageSync('userInfo', this.user);
+								uni.showToast({ title: "微信授权成功" , icon: 'success' });
+							}else{
+								uni.showToast({ title: result.message || "注册出错" , icon: 'error' });
 							}
-						} catch (e) {
-							console.error('解析上传响应失败：', e);
-							uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+						} else {
+							console.error('获取凭证失败：' + loginRes.errMsg);
+							uni.showToast({ title: '获取凭证失败', icon: 'none' });
 						}
-					},
-					fail: (err) => {
-						console.error('头像上传失败：', err);
+					} else {
+						console.error('头像上传失败：', uploadRes.message || '未知错误');
 						uni.showToast({ title: '头像上传失败，请重试', icon: 'none' });
 					}
-				});
-				
+				} catch (e) {
+					console.error('操作失败：', e);
+					uni.showToast({ title: '操作失败，请重试', icon: 'none' });
+				}
 			}
 		},
 		onLoad() {
@@ -322,22 +291,33 @@
 	}
 	
 	.user .login-btn{
-		width: 88px;
-		height: 30px;
-		border-radius: 16px;
-		
-		font-size: 13px;
-		
-		line-height: 30px;
-		text-align: center;
-		
-		color: #fff;
-		
-		background-color: #6FD0E0;
-		
-		position: absolute;
-		right: 15px;
-	}
+				width: 88px;
+				height: 30px;
+				border-radius: 16px;
+				
+				font-size: 13px;
+				
+				line-height: 30px;
+				text-align: center;
+				
+				color: #fff;
+				
+				background-color: #6FD0E0;
+				
+				position: absolute;
+				right: 15px;
+				
+				cursor: pointer;
+				user-select: none;
+				-webkit-tap-highlight-color: transparent;
+				
+				/* 增加点击反馈效果 */
+				transition: background-color 0.3s;
+			}
+			
+			.user .login-btn:active {
+				background-color: #5BC0D0;
+			}
 	
 	.options{
 		background-color: #fff;

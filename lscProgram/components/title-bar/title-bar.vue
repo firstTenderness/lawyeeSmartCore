@@ -6,7 +6,7 @@
 			
 		</view>
 		<view class="title-content">
-			<image src="/static/titleBar/back.png" v-if="BackPage && BackPage.trim()" mode="widthFix" class="back" @click="back(BackPage)"></image>
+			<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/titleBar/back.png" v-if="BackPage && BackPage.trim()" mode="widthFix" class="back" @click="back(BackPage)"></image>
 			<image :src="img" mode="widthFix" v-if="img && img.trim()" class="icon"></image>
 			<view class="title">{{title}}</view>
 		</view>
@@ -24,7 +24,7 @@
 			},
 			img:{
 				type: String,
-				default: '/static/logo.png'
+				default: 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/logo.png'
 			},
 			BackPage:{
 				type: String,

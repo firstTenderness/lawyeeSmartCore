@@ -4,7 +4,7 @@
 			
 			<view class="card">
 				<view class="card-header">
-					<image class="avatar" src="/static/home/robot.png" mode="widthFix"></image>
+					<image class="avatar" src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/robot.png" mode="widthFix"></image>
 				
 					<view class="title">AI法律助手</view>	
 				</view>
@@ -19,7 +19,7 @@
 			<view class="evidence_list" v-if="evidenceList.length > 0">
 				<view class="list_title">我的证据</view>
 				<view class="evidence_item" v-for="(evidence, index) in evidenceList" :key="index">
-					<image :src="evidence.evidenceUrl" mode="aspectFit" class="evidence_image" @click="previewImage(evidence.evidenceUrl)"></image>
+					<image :src="evidence.evidenceUrl" mode="aspectFit" class="evidence_image" @click="previewImage(evidence.evidenceUrl)"/>
 					<view class="evidence_info">
 						<view class="evidence_name">{{generateEvidenceDescription(evidence)}}</view>
 						<view class="evidence_type">{{getEvidenceTypeText(evidence.evidenceType)}}</view>
@@ -62,310 +62,259 @@
 	</template>
 
 <script>
-	export default {
-		data() {
-			return {
-				evidenceList: [],
-				isLoading: false,
-				options:[
-					{
-						src:"/static/evidence/1-1.png",
-						str:"拍照"
-					},
-					{
-						src:"/static/evidence/1-2.png",
-						str:"音频"
-					},
-					{
-						src:"/static/evidence/1-3.png",
-						str:"文档"
-					},
-					{
-						src:"/static/evidence/1-4.png",
-						str:"本地图片"
-					},
-				]
-			};
-		},
-		methods:{
-			optionPlay(index){
-				// 获取用户信息
-				const userInfo = uni.getStorageSync('userInfo');
-				if (!userInfo || !userInfo.userId) {
-					uni.showToast({ title: '请先登录', icon: 'none' });
-					return;
-				}
-				const userId = userInfo.userId;
-				
-				if(index==0){
-					// 拍照
-					uni.chooseImage({
-					  count: 1, // 只拍1张
-					  sizeType: ['original'], // 原图
-					  sourceType: ['camera'], // 直接调用相机
-					  success: (res) => {
-					    const tempFilePath = res.tempFilePaths[0];
-					    
-					    // 上传证据
-					    this.uploadEvidence(tempFilePath, userId, 'photo');
-					  },
-					});
-				}else if(index==1){
-					// 音频
-					uni.showToast({ title: '功能开发中', icon: 'none' });
-				}else if(index==2){
-					// 文档
-					uni.showToast({ title: '功能开发中', icon: 'none' });
-				}else{
-					// 本地图片
-					uni.chooseImage({
-					    count:1,
-					    sourceType:['album'],
-					    success:res=>{
-					      const imgPath = res.tempFilePaths[0]
-					      // 上传证据
-					      this.uploadEvidence(imgPath, userId, 'image');
-					     }
-					})
-				}
-			},
-			// 生成证据的AI简单说明
-			generateEvidenceDescription(evidence) {
-				// 优先使用智能体生成的名称
-				if (evidence.originalName && evidence.originalName !== '') {
-					// 限制长度为20个字
-					if (evidence.originalName.length > 20) {
-						return evidence.originalName.substring(0, 17) + '...';
-					}
-					return evidence.originalName;
-				}
-				
-				// 如果没有智能体生成的名称，使用默认逻辑
-				const typeMap = {
-					'photo': '照片证据',
-					'image': '图片证据',
-					'audio': '音频证据',
-					'document': '文档证据'
-				};
-				
-				// 获取文件扩展名
-				const fileName = evidence.originalName;
-				const ext = fileName.split('.').pop().toLowerCase();
-				
-				// 根据文件类型生成描述
-				let description = typeMap[evidence.evidenceType] || '证据材料';
-				
-				// 根据扩展名添加更具体的描述
-				if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-					description += ' - 图片文件';
-				} else if (['pdf', 'doc', 'docx', 'txt'].includes(ext)) {
-					description += ' - 文档文件';
-				} else if (['mp3', 'wav', 'm4a'].includes(ext)) {
-					description += ' - 音频文件';
-				}
-				
-				// 限制长度为20个字
-				if (description.length > 20) {
-					description = description.substring(0, 17) + '...';
-				}
-				
-				return description;
-			},
-			// 上传证据到后端
-			uploadEvidence(filePath, userId, evidenceType) {
-				uni.showLoading({ title: '上传中...' });
-				
-				// 首先上传图片给智能体，获取图片名称
-				uni.uploadFile({
-					url: 'http://localhost:8000/chat/image',
-					filePath: filePath,
-					name: 'images',
-					formData: {
-						text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
-						stream: "false"
-					},
-					header: {
-						'Content-Type': 'multipart/form-data'
-					},
-					success: (aiRes) => {
-						try {
-							const aiResponse = JSON.parse(aiRes.data);
-							
-							// 提取AI生成的图片名称
-							let originalName = '';
-							if (aiResponse && aiResponse.response) {
-								// 从AI响应中提取图片名称
-								originalName = aiResponse.response.trim();
-								// 限制长度为20个字
-								if (originalName.length > 20) {
-									originalName = originalName.substring(0, 20);
-								}
-							} else {
-								// 如果AI没有生成名称，使用默认名称
-								originalName = '证据_' + Date.now();
-							}
-							
-							// 然后上传证据到后端，使用AI生成的名称
-							uni.uploadFile({
-								url: 'http://localhost:8080/api/evidence/upload',
-								filePath: filePath,
-								name: 'file',
-								header: {
-									'Content-Type': 'multipart/form-data'
-								},
-								formData: {
-									userId: userId,
-									evidenceType: evidenceType,
-									originalName: originalName
-								},
-								success: (uploadRes) => {
-									try {
-										const res = JSON.parse(uploadRes.data);
-										if (res.code === 0 && res.data) {
-											uni.showToast({ title: '证据上传成功', icon: 'success' });
-											// 上传成功后刷新证据列表
-											this.getEvidenceList();
-										} else {
-											uni.showToast({ title: '上传失败，请重试', icon: 'none' });
-										}
-									} catch (e) {
-										uni.showToast({ title: '上传失败，请重试', icon: 'none' });
-									}
-								},
-								fail: (err) => {
-									uni.showToast({ title: '上传失败，请重试', icon: 'none' });
-								},
-								complete: () => {
-									uni.hideLoading();
-								}
-							});
-						} catch (e) {
-							uni.showToast({ title: '获取图片名称失败，请重试', icon: 'none' });
-							uni.hideLoading();
-						}
-					},
-					fail: (err) => {
-						uni.showToast({ title: '获取图片名称失败，请重试', icon: 'none' });
-						uni.hideLoading();
-					}
-				});
-			},
-			// 获取证据列表
-			getEvidenceList() {
-				const userInfo = uni.getStorageSync('userInfo');
-				if (!userInfo || !userInfo.userId) {
-					return;
-				}
-				const userId = userInfo.userId;
-				
-				this.isLoading = true;
-				uni.request({
-					url: 'http://localhost:8080/api/evidence/list',
-					method: 'GET',
-					data: {
-						userId: userId
-					},
+	import { callApi, uploadFile } from '../../services/updataApi';
+export default {
+	data() {
+		return {
+			evidenceList: [],
+			isLoading: false,
+			options: [
+				{
+					src: "https://lsc-program.oss-cn-beijing.aliyuncs.com/static/evidence/1-1.png",
+					str: "拍照"
+				},
+				{
+					src: "https://lsc-program.oss-cn-beijing.aliyuncs.com/static/evidence/1-2.png",
+					str: "音频"
+				},
+				{
+					src: "https://lsc-program.oss-cn-beijing.aliyuncs.com/static/evidence/1-3.png",
+					str: "文档"
+				},
+				{
+					src: "https://lsc-program.oss-cn-beijing.aliyuncs.com/static/evidence/1-4.png",
+					str: "本地图片"
+				},
+			]
+		};
+	},
+	methods: {
+		optionPlay(index) {
+			// 获取用户信息
+			const userInfo = uni.getStorageSync('userInfo');
+			if (!userInfo || !userInfo.userId) {
+				uni.showToast({ title: '请先登录', icon: 'none' });
+				return;
+			}
+			const userId = userInfo.userId;
+
+			if (index == 0) {
+				// 拍照
+				uni.chooseImage({
+					count: 1, // 只拍1张
+					sizeType: ['original'], // 原图
+					sourceType: ['camera'], // 直接调用相机
 					success: (res) => {
-						try {
-							if (res.statusCode === 200 && res.data && res.data.code === 0) {
-								this.evidenceList = res.data.data || [];
-								
-							} else {
-								console.error('获取证据列表失败：', res.data?.message || '未知错误');
-							}
-						} catch (e) {
-							console.error('解析响应失败：', e);
-						}
+						const tempFilePath = res.tempFilePaths[0];
+
+						// 上传证据
+						this.uploadEvidence(tempFilePath, userId, 'photo');
 					},
-					fail: (err) => {
-						console.error('请求失败：', err);
-					},
-					complete: () => {
-						this.isLoading = false;
+				});
+			} else if (index == 1) {
+				// 音频
+				uni.showToast({ title: '功能开发中', icon: 'none' });
+			} else if (index == 2) {
+				// 文档
+				uni.showToast({ title: '功能开发中', icon: 'none' });
+			} else {
+				// 本地图片
+				uni.chooseImage({
+					count: 1,
+					sourceType: ['album'],
+					success: res => {
+						const imgPath = res.tempFilePaths[0]
+						// 上传证据
+						this.uploadEvidence(imgPath, userId, 'image');
 					}
-				});
-			},
-			// 格式化时间
-			formatTime(timeStr) {
-				if (!timeStr) return '';
-				const date = new Date(timeStr);
-				return date.toLocaleString('zh-CN', {
-					year: 'numeric',
-					month: '2-digit',
-					day: '2-digit',
-					hour: '2-digit',
-					minute: '2-digit'
-				});
-			},
-			// 获取证据类型文本
-			getEvidenceTypeText(type) {
-				const typeMap = {
-					'photo': '拍照',
-					'image': '本地图片',
-					'audio': '音频',
-					'document': '文档'
-				};
-				return typeMap[type] || type;
-			},
-			// 预览图片
-			previewImage(url) {
-				uni.previewImage({
-					urls: [url],
-					current: 0
-				});
-			},
-			// 显示删除确认对话框
-			showDeleteConfirm(evidence) {
-				uni.showModal({
-					title: '确认删除',
-					content: '确定要删除这个证据吗？删除后无法恢复。',
-					confirmText: '删除',
-					cancelText: '取消',
-					confirmColor: '#FF3B30',
-					success: (res) => {
-						if (res.confirm) {
-							this.deleteEvidence(evidence.id);
-						}
-					}
-				});
-			},
-			// 删除证据
-			deleteEvidence(evidenceId) {
-				uni.showLoading({ title: '删除中...' });
-				uni.request({
-					url: 'http://localhost:8080/api/evidence/delete?id=' + evidenceId,
-					method: 'DELETE',
-					success: (res) => {
-						try {
-							if (res.statusCode === 200 && res.data && res.data.code === 0) {
-								console.log('证据删除成功');
-								uni.showToast({ title: '删除成功', icon: 'success' });
-								// 删除成功后刷新证据列表
-								this.getEvidenceList();
-							} else {
-								console.error('证据删除失败：', res.data?.message || '未知错误');
-								uni.showToast({ title: '删除失败，请重试', icon: 'none' });
-							}
-						} catch (e) {
-							console.error('解析响应失败：', e);
-							uni.showToast({ title: '删除失败，请重试', icon: 'none' });
-						}
-					},
-					fail: (err) => {
-						console.error('请求失败：', err);
-						uni.showToast({ title: '删除失败，请重试', icon: 'none' });
-					},
-					complete: () => {
-						uni.hideLoading();
-					}
-				});
+				})
 			}
 		},
-		// 页面加载时获取证据列表
-		onShow() {
-			this.getEvidenceList();
-		}
+		// 生成证据的AI简单说明
+		generateEvidenceDescription(evidence) {
+			// 优先使用智能体生成的名称
+			if (evidence.originalName && evidence.originalName !== '') {
+				// 限制长度为20个字
+				if (evidence.originalName.length > 20) {
+					return evidence.originalName.substring(0, 17) + '...';
+				}
+				return evidence.originalName;
+			}
+
+			// 如果没有智能体生成的名称，使用默认逻辑
+			const typeMap = {
+				'photo': '照片证据',
+				'image': '图片证据',
+				'audio': '音频证据',
+				'document': '文档证据'
+			};
+
+			// 获取文件扩展名
+			const fileName = evidence.originalName;
+			const ext = fileName.split('.').pop().toLowerCase();
+
+			// 根据文件类型生成描述
+			let description = typeMap[evidence.evidenceType] || '证据材料';
+
+			// 根据扩展名添加更具体的描述
+			if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+				description += ' - 图片文件';
+			} else if (['pdf', 'doc', 'docx', 'txt'].includes(ext)) {
+				description += ' - 文档文件';
+			} else if (['mp3', 'wav', 'm4a'].includes(ext)) {
+				description += ' - 音频文件';
+			}
+
+			// 限制长度为20个字
+			if (description.length > 20) {
+				description = description.substring(0, 17) + '...';
+			}
+
+			return description;
+		},
+		// 上传证据到后端
+		async uploadEvidence(filePath, userId, evidenceType) {
+			uni.showLoading({ title: '上传中...' });
+
+			try {
+				// 首先上传图片给智能体，获取图片名称
+				const uploadResult = await uploadFile(filePath, '/chat/image', {
+					text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
+					stream: "false"
+				});
+				
+				console.log(uploadResult);
+				// 提取AI生成的图片名称
+				let originalName = '';
+				if (uploadResult && uploadResult.response) {
+					// 从AI响应中提取图片名称
+					originalName = uploadResult.response.trim();
+					// 限制长度为20个字
+					if (originalName.length > 20) {
+						originalName = originalName.substring(0, 20);
+					}
+				} else {
+					// 如果AI没有生成名称，使用默认名称
+					originalName = '证据_' + Date.now();
+				}
+
+				// 然后上传证据到后端，使用AI生成的名称
+				const evidenceUploadResult = await uploadFile(filePath, '/api/evidence/upload', {
+					userId: userId,
+					evidenceType: evidenceType,
+					originalName: originalName
+				});
+
+				if (evidenceUploadResult.code === 0 && evidenceUploadResult.data) {
+					uni.showToast({ title: '证据上传成功', icon: 'success' });
+					// 上传成功后刷新证据列表
+					this.getEvidenceList();
+				} else {
+					uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+				}
+			} catch (e) {
+				uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+			} finally {
+				uni.hideLoading();
+			}
+		},
+		// 获取证据列表
+		async getEvidenceList() {
+			const userInfo = uni.getStorageSync('userInfo');
+			if (!userInfo || !userInfo.userId) {
+				return;
+			}
+			const userId = userInfo.userId;
+
+			this.isLoading = true;
+			try {
+				const res = await callApi('/api/evidence/list', 'GET', {
+					userId: userId
+				});
+				if (res.code === 0) {
+					this.evidenceList = res.data || [];
+				} else {
+					console.error('获取证据列表失败：', res.message || '未知错误');
+				}
+			} catch (e) {
+				console.error('请求失败：', e);
+			} finally {
+				this.isLoading = false;
+			}
+		},
+		// 格式化时间
+		formatTime(timeStr) {
+			if (!timeStr) return '';
+			const date = new Date(timeStr);
+			return date.toLocaleString('zh-CN', {
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit'
+			});
+		},
+		// 获取证据类型文本
+		getEvidenceTypeText(type) {
+			const typeMap = {
+				'photo': '拍照',
+				'image': '本地图片',
+				'audio': '音频',
+				'document': '文档'
+			};
+			return typeMap[type] || type;
+		},
+		// 预览图片
+		previewImage(url) {
+			uni.previewImage({
+				urls: [url],
+				current: 0
+			});
+		},
+		// 显示删除确认对话框
+		showDeleteConfirm(evidence) {
+			uni.showModal({
+				title: '确认删除',
+				content: '确定要删除这个证据吗？删除后无法恢复。',
+				confirmText: '删除',
+				cancelText: '取消',
+				confirmColor: '#FF3B30',
+				success: (res) => {
+					if (res.confirm) {
+						this.deleteEvidence(evidence.id);
+					}
+				}
+			});
+		},
+		// 删除证据
+		async deleteEvidence(evidenceId) {
+			uni.showLoading({ title: '删除中...' });
+			try {
+				const res = await callApi('/api/evidence/delete', 'DELETE', {
+					id: evidenceId
+				});
+				if (res.code === 0) {
+					console.log('证据删除成功');
+					uni.showToast({ title: '删除成功', icon: 'success' });
+					// 删除成功后刷新证据列表
+					this.getEvidenceList();
+				} else {
+					console.error('证据删除失败：', res.message || '未知错误');
+					uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+				}
+			} catch (e) {
+				console.error('请求失败：', e);
+				uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+			} finally {
+				uni.hideLoading();
+			}
+		},
+	},
+	// 页面加载时获取证据列表
+	onShow() {
+		this.getEvidenceList();
 	}
+}
 </script>
 
 <style lang="scss">
@@ -380,8 +329,7 @@
 			align-items: center;
 			
 			background-color: #EEF7F8 !important;
-			min-height: 100vh;
-			overflow-y: auto;
+			min-height: calc(100vh - 160px); /* 减去底部工具栏的高度 */
 			box-sizing: border-box;
 			padding-bottom: 160px; /* 为底部工具栏留出空间 */
 			padding-top: 20px;

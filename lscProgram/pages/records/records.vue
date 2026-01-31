@@ -17,6 +17,7 @@
 </template>
 
 <script>
+	import { callApi } from '../../services/updataApi';
 	export default {
 		data() {
 			return {
@@ -57,23 +58,19 @@
 				
 				try {
 					// 发送请求获取聊天历史
-					const res = await uni.request({
-						url: 'http://localhost:8080/api/chat/history/list',
-						method: 'GET',
-						data: {
+					const res = await callApi('/api/chat/history/list', 'GET', {
 						userId: userInfo.userId.toString()
-					}
 					});
 
 					
 					
-					if (res.statusCode === 200 && res.data && res.data.code === 0) {
+					if (res.code === 0) {
 						// 成功获取聊天历史
-						this.records = res.data.data || [];
+						this.records = res.data || [];
 						// 保存到本地存储，方便历史记录跳转时使用
 						uni.setStorageSync('chatRecords', this.records);
 					} else {
-						console.log('获取历史记录失败，响应:', res.data);
+						console.log('获取历史记录失败，响应:', res);
 						uni.showToast({ title: '获取历史记录失败', icon: 'none' });
 					}
 				} catch (err) {

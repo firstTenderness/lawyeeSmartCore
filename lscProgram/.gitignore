@@ -1,3 +1,7 @@
-/unpackage/dist
+/unpackage/
+.env
+.env.*
 /node_modules
 manifest.json
+uniCloud-aliyun/database/JQL查询.jql
+.hbuilderx/

@@ -4,7 +4,7 @@
     <!-- 搜索框 -->
     <view class="search-box">
       <input type="text" placeholder="输入问题，如：巴西最低工资是多少？" v-model="searchText" />
-      <image src="/static/bricsLaw/Icon.png" mode="widthFix" />
+      <image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/bricsLaw/Icon.png" mode="widthFix" />
     </view>
 
     <!-- 高频问题 -->
@@ -53,20 +53,13 @@ export default {
         uni.showToast({ title: '搜索：' + this.searchText, icon: 'none' });
       }
     },
-    goQuestionDetail(item) {
-      // 跳转到问题详情页
-      uni.navigateTo({ url: `/pages/brics-law/question-detail?id=${item.id}` });
-    },
-    goFunction(path) {
-      // 跳转到功能页面
-      uni.navigateTo({ url: path });
-    }
   }
 };
 </script>
 
 <style lang="scss">
 page{
+	background-color: #EEF7F8;
 	overflow: hidden;
 	height: 100vh;
 }

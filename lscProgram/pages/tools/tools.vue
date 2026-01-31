@@ -37,7 +37,7 @@
 			<view class="dialect" id="dia" :style="{'--d':diaStyle.display}">
 				<view class="dialect-box">
 					<view class="content">
-						<image src="/static/tools/2-1.png" mode="widthFix"></image>
+						<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/2-1.png" mode="widthFix"></image>
 						<view class="title">
 							语音输入
 						</view>
@@ -61,25 +61,25 @@
 			return {
 				item:[
 					{
-						img:"/static/tools/ContractScan.png",
+						img:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/ContractScan.png",
 						title:"合同扫描仪",
 						content:"AI自动解析劳务合同，即时提示风险条款",
 						btn:"开始扫描"
 					},
 					{
-						img:"/static/tools/DialectAssist.png",
+						img:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/DialectAssist.png",
 						title:"方言助手",
 						content:"支持语音与方言输入，提供实时法律咨询与维权指引。",
 						btn:"开始识别"
 					},
 					{
-						img:"/static/tools/EvidenceBox.png",
+						img:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/EvidenceBox.png",
 						title:"证据收纳盒",
 						content:"自动归类整理证据材料，生成合规证据清单。",
 						btn:"开始收纳"
 					},
 					{
-						img:"/static/tools/BRICSLaw.png",
+						img:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/BRICSLaw.png",
 						title:"金砖法律库",
 						content:"整合金砖国家劳务政策，提供跨境维权导航。",
 						btn:"开始查找"
@@ -109,15 +109,15 @@
 				],
 				contract:[
 					{
-						src:"/static/tools/1-1.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/1-1.png",
 						str:"拍照"
 					},
 					{
-						src:"/static/tools/1-2.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/1-2.png",
 						str:"本地图片"
 					},
 					{
-						src:"/static/tools/1-3.png",
+						src:"https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/1-3.png",
 						str:"微信图片"
 					},
 				],
@@ -171,7 +171,7 @@
 				this.diaStyle.display="none"
 			},
 			conPlay(index){
-				console.log(index);
+				
 				if(index==0){
 					// 点击拍照按钮时触发
 				    uni.chooseImage({
@@ -196,7 +196,7 @@
 					    sourceType:['album'],
 					    success:res=>{
 					      const imgPath = res.tempFilePaths[0]
-					      console.log('相册图片路径：',imgPath)
+					      
 					      // 存储图片路径到全局存储
 					      uni.setStorageSync('tempImagePath', imgPath);
 					      // 跳转到home页面
@@ -233,7 +233,7 @@
 <style lang="scss">
 	page{
 		position: relative;
-		// overflow: hidden;
+		overflow: hidden;
 		height: 100vh;
 	}
 	.global-bg{
