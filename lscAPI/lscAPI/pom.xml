@@ -21,6 +21,7 @@
         <version>3.2.4</version>
     </parent>
 
+
     <dependencies>
         <!-- springboot Web依赖 -->
         <dependency>
@@ -87,5 +88,15 @@
             <version>3.15.1</version>
         </dependency>
 
+
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>
