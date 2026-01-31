@@ -29,10 +29,10 @@
 		<view class="chat" v-if="chatList.length > 0">
 			<view v-for="(msg, index) in chatList" :key="index">
 				<!-- 用户消息 -->
-				<view class="user" v-if="msg.type === 'user'">
-					<view class="text">{{msg.content}}</view>
-					<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
-				</view>
+					<view class="user" v-if="msg.type === 'user'">
+						<view class="text">{{msg.content}}</view>
+						<image :src="userAvatar" mode="widthFix"></image>
+					</view>
 				<!-- AI消息（含loading状态） -->
 				<view class="ai" v-else>
 					<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
@@ -107,18 +107,21 @@
 					inputValue: "",
 					isLoading: false ,// 加载状态
 					loginStatus: false, // 登录状态
-					chatList:[]
+					chatList:[],
+					userAvatar: 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png' // 用户头像
 				};
 			},
 		onLoad() {
-			// 页面加载时检查登录状态
+			// 页面加载时检查登录状态和更新用户头像
 			const userInfo = uni.getStorageSync('userInfo');
 			this.loginStatus = !!userInfo && userInfo.islogin;
+			this.userAvatar = userInfo && userInfo.avatar ? userInfo.avatar : 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png';
 		},
 		onShow() {
-			// 每次页面显示时检查登录状态
+			// 每次页面显示时检查登录状态和更新用户头像
 			const userInfo = uni.getStorageSync('userInfo');
 			this.loginStatus = !!userInfo && userInfo.islogin;
+			this.userAvatar = userInfo && userInfo.avatar ? userInfo.avatar : 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png';
 			
 			// 检查是否有图片需要上传
 			const tempImagePath = uni.getStorageSync('tempImagePath');
@@ -714,6 +717,8 @@
 	.card .card-header image{
 		width: 33px;
 		height: auto;
+		/* 添加圆角效果，使其成为圆形 */
+		border-radius: 50%;
 	}
 	
 	.card .card-header .title{
@@ -868,6 +873,8 @@
 		/* 确保头像不参与flex分配，保持固定大小 */
 		flex-grow: 0;
 		flex-basis: auto;
+		/* 添加圆角效果，使其成为圆形 */
+		border-radius: 50%;
 	}
 	
 	/* AI消息气泡 */
@@ -898,7 +905,6 @@
 		max-width: 80%;
 		word-wrap: break-word;
 		word-break: break-all;
-		text-align: right;
 		box-sizing: border-box;
 		/* 确保用户消息气泡靠右对齐 */
 		/* 调整margin，确保与头像的间距合适 */

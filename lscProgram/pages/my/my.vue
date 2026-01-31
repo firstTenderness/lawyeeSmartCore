@@ -155,13 +155,19 @@
 			
 		},
 			backLogin() {
-				if (!this.user.islogin)	return;
+				if (!this.user.islogin) return;
 				
 				// 退出登录
 				this.user.islogin = false;
 				this.user.username = '';
 				this.user.avatar = 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png';
-				uni.setStorageSync('userInfo', ''); // 清除缓存
+				// 清除用户信息缓存
+				uni.setStorageSync('userInfo', '');
+				// 清除历史对话相关缓存
+				uni.removeStorageSync('chatRecords');
+				uni.removeStorageSync('currentSessionId');
+				uni.removeStorageSync('tempQuestion');
+				uni.removeStorageSync('tempSessionId');
 				uni.showToast({ title: '已退出登录', icon: 'success' });
 			}
 			,

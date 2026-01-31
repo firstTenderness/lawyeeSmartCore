@@ -48,6 +48,8 @@
 		async getChatHistory() {
 			const userInfo = uni.getStorageSync('userInfo');
 			if (!userInfo || !userInfo.userId) {
+				// 未登录时清空历史对话记录
+				this.records = [];
 				uni.showToast({ title: '请先登录', icon: 'none' });
 				return;
 			}
