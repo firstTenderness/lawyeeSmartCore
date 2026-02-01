@@ -28,42 +28,59 @@
 		</view>
 		<view class="chat" v-if="chatList.length > 0">
 			<view v-for="(msg, index) in chatList" :key="index">
-				<!-- 用户消息 -->
-					<view class="user" v-if="msg.type === 'user'">
-						<view class="text">{{msg.content}}</view>
-						<image :src="userAvatar" mode="widthFix"></image>
-					</view>
-				<!-- AI消息（含loading状态） -->
-				<view class="ai" v-else>
-					<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
-					<view class="text">
-						<template v-if="msg.loading">
-							<view class="loading">
-								<view class="dot"></view>
-								<view class="dot"></view>
-								<view class="dot"></view>
+					<!-- 用户消息 -->
+						<view class="user" v-if="msg.type === 'user'">
+							<view class="text" v-if="!msg.isAudio">
+								{{msg.content}}
 							</view>
-						</template>
-						<view v-else v-html="msg.richContent"></view>
+							<view class="audio-message" v-else>
+								<view class="audio-wave" v-if="msg.isPlaying">
+									<view class="wave-bar" v-for="n in 5" :key="n" :style="{ animationDelay: n * 0.1 + 's' }"></view>
+								</view>
+								<view class="audio-info" :class="{ 'audio-info-no-wave': !msg.isPlaying }">
+									<view class="audio-label">语音消息</view>
+									<view class="audio-duration">{{msg.duration}}"</view>
+								</view>
+								<view class="play-btn" @click="playAudio(msg.audioPath)">
+									{{ msg.isPlaying ? '暂停' : '播放' }}
+								</view>
+							</view>
+							<image :src="userAvatar" mode="widthFix"></image>
+						</view>
+					<!-- AI消息（含loading状态） -->
+					<view class="ai" v-else>
+						<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png" mode="widthFix"></image>
+						<view class="text">
+							<template v-if="msg.loading">
+								<view class="loading">
+									<view class="dot"></view>
+									<view class="dot"></view>
+									<view class="dot"></view>
+								</view>
+							</template>
+							<view v-else v-html="msg.richContent"></view>
+						</view>
 					</view>
 				</view>
-			</view>
 		</view>
 	</view>
 	<view class="input-box">
-		<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/Mic.png" mode="widthFix"></image>
-		<input 
-		  type="text" 
-		  placeholder="请输入你的法律问题..." 
-		  placeholder-class="input-placeholder"
-		  v-model="inputValue"
-		  @confirm="sendQuestion" 
-		/>
-		<view class="submit-btn" :style="{'--b' : btnStyle[0],'--o':btnStyle[1]}" @click="sendQuestion">
-			{{ isLoading ? '发送中...' : '发送' }}
+			<view class="mic-btn" @click="toggleRecording" :class="{ 'recording': isRecording }">
+				<image v-if="!isRecording" src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/Mic.png" mode="widthFix"></image>
+				<view v-else class="stop-recording">X</view>
+			</view>
+			<input 
+			  type="text" 
+			  placeholder="请输入你的法律问题..." 
+			  placeholder-class="input-placeholder"
+			  v-model="inputValue"
+			  @confirm="sendQuestion" 
+			/>
+			<view class="submit-btn" :style="{'--b' : btnStyle[0],'--o':btnStyle[1]}" @click="sendQuestion">
+				{{ isLoading ? '发送中...' : '发送' }}
+			</view>
+			
 		</view>
-		
-	</view>
 </template>
 
 <script>
@@ -108,7 +125,12 @@
 					isLoading: false ,// 加载状态
 					loginStatus: false, // 登录状态
 					chatList:[],
-					userAvatar: 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png' // 用户头像
+					userAvatar: 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png', // 用户头像
+					isRecording: false, // 是否正在录音
+					recorderManager: null, // 录音管理器
+					audioPath: '', // 录音文件路径
+					isPlaying: false, // 是否正在播放录音
+					currentAudioInstance: null // 当前播放的音频实例
 				};
 			},
 		onLoad() {
@@ -116,6 +138,21 @@
 			const userInfo = uni.getStorageSync('userInfo');
 			this.loginStatus = !!userInfo && userInfo.islogin;
 			this.userAvatar = userInfo && userInfo.avatar ? userInfo.avatar : 'https://lsc-program.oss-cn-beijing.aliyuncs.com/static/my/head.png';
+			
+			// 初始化录音管理器
+			this.recorderManager = uni.getRecorderManager();
+			
+			// 监听录音开始事件
+			this.recorderManager.onStart(() => {
+				console.log('录音开始');
+			});
+			
+			// 监听录音错误事件
+			this.recorderManager.onError((res) => {
+				console.error('录音错误:', res);
+				this.isRecording = false;
+				uni.showToast({ title: '录音失败', icon: 'none' });
+			});
 		},
 		onShow() {
 			// 每次页面显示时检查登录状态和更新用户头像
@@ -590,14 +627,20 @@
 					
 					if (uploadRes.statusCode === 200) {
 						const resultData = JSON.parse(uploadRes.data);
-						if (resultData.response) {
-							// 使用simulateStreamOutput方法实现流式输出
-							this.simulateStreamOutput(loadingMsgIndex - 1, resultData.response);
-						} else {
-							const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
+						if (resultData.code === 0) {
+							// 音频上传成功
+							const successMsg = this.convertMarkdownToHtml('音频上传成功，正在分析内容...');
 							this.$set(this.chatList, loadingMsgIndex - 1, {
 								type: 'ai',
-								content: '请求失败，无响应数据',
+								content: '音频上传成功，正在分析内容...',
+								richContent: successMsg,
+								loading: false
+							});
+						} else {
+							const errorMsg = this.convertMarkdownToHtml('音频上传失败：' + resultData.message);
+							this.$set(this.chatList, loadingMsgIndex - 1, {
+								type: 'ai',
+								content: '音频上传失败：' + resultData.message,
 								richContent: errorMsg,
 								loading: false
 							});
@@ -627,6 +670,213 @@
 						});
 					});
 				}
+			},
+			// 切换录音状态
+			toggleRecording() {
+				if (!this.loginStatus) {
+					uni.showToast({
+						title: '请先登录后再使用录音功能',
+						icon: 'none',
+						duration: 2000
+					});
+					setTimeout(() => {
+						uni.switchTab({ url: '/pages/my/my' });
+					}, 2000);
+					return;
+				}
+				
+				if (this.isRecording) {
+					this.stopRecording();
+				} else {
+					this.startRecording();
+				}
+			},
+			// 开始录音
+			startRecording() {
+				const options = {
+					duration: 60000, // 最长录音时间60秒
+					sampleRate: 16000, // 16kHz
+					numberOfChannels: 1, // 单声道
+					encodeBitRate: 96000, // 96kbps
+					format: 'wav',
+					frameSize: 50
+				};
+				
+				this.recorderManager.start(options);
+				this.isRecording = true;
+				uni.showToast({ title: '开始录音', icon: 'none' });
+			},
+			// 停止录音
+			stopRecording() {
+				this.recorderManager.stop();
+				this.isRecording = false;
+				
+				// 监听录音停止事件
+				this.recorderManager.onStop((res) => {
+					console.log('录音停止:', res);
+					if (res.tempFilePath) {
+						this.audioPath = res.tempFilePath;
+						const duration = Math.round(res.duration / 1000);
+						this.sendAudioMessage(res.tempFilePath, duration);
+					} else {
+						uni.showToast({ title: '录音失败', icon: 'none' });
+					}
+				});
+			},
+			// 发送音频消息
+			sendAudioMessage(audioPath, duration) {
+				// 添加用户音频消息到聊天列表
+				const audioMsg = {
+					type: 'user',
+					isAudio: true,
+					audioPath: audioPath,
+					duration: duration,
+					content: '语音消息',
+					richContent: '语音消息',
+					isPlaying: false
+				};
+				
+				this.chatList.push(audioMsg);
+				
+				// 滚动到最新消息
+				this.$nextTick(() => {
+					uni.pageScrollTo({
+						scrollTop: 99999,
+						duration: 300
+					});
+				});
+				
+				// 调用API发送音频消息
+				this.sendAudioToApi(audioPath, duration);
+			},
+			// 发送音频到API
+			async sendAudioToApi(audioPath, duration) {
+				this.isLoading = true;
+				
+				// 添加AI加载中消息
+				this.chatList.push({
+					type: 'ai',
+					content: '',
+					loading: true
+				});
+				const loadingMsgIndex = this.chatList.length;
+				
+				try {
+					// 上传音频文件
+					const uploadRes = await uni.uploadFile({
+						url: 'http://localhost:8080/audio/upload', // 使用新创建的音频上传接口
+						filePath: audioPath,
+						name: 'audio',
+						formData: {
+							text: '请分析这段语音内容，提供法律建议'
+						}
+					});
+					
+					if (uploadRes.statusCode === 200) {
+						const resultData = JSON.parse(uploadRes.data);
+						if (resultData.response) {
+							// 使用simulateStreamOutput方法实现流式输出
+							this.simulateStreamOutput(loadingMsgIndex - 1, resultData.response);
+						} else {
+							const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
+							this.$set(this.chatList, loadingMsgIndex - 1, {
+								type: 'ai',
+								content: '请求失败，无响应数据',
+								richContent: errorMsg,
+								loading: false
+							});
+						}
+					} else {
+						throw new Error(`Upload Error ${uploadRes.statusCode}`);
+					}
+				} catch (error) {
+					console.error('音频上传失败:', error);
+					const errorMsg = this.convertMarkdownToHtml(`音频处理失败，请稍后再试（错误：${error.message}）`);
+					this.$set(this.chatList, loadingMsgIndex - 1, {
+						type: 'ai',
+						content: `音频处理失败，请稍后再试（错误：${error.message}）`,
+						richContent: errorMsg,
+						loading: false
+					});
+				} finally {
+					this.isLoading = false;
+					
+					// 再次滚动到最新消息
+					this.$nextTick(() => {
+						uni.pageScrollTo({
+							scrollTop: 99999,
+							duration: 300
+						});
+					});
+				}
+			},
+			// 播放/暂停音频
+			playAudio(audioPath) {
+				// 找到当前音频消息
+				const currentMsg = this.chatList.find(msg => msg.audioPath === audioPath);
+				if (!currentMsg) return;
+				
+				// 如果当前有音频在播放，且是同一个音频，则暂停
+				if (this.currentAudioInstance && this.currentAudioInstance.src === audioPath) {
+					if (currentMsg.isPlaying) {
+						// 暂停音频
+						this.currentAudioInstance.stop();
+						this.currentAudioInstance = null;
+						currentMsg.isPlaying = false;
+					}
+					return;
+				}
+				
+				// 停止当前正在播放的音频
+				if (this.currentAudioInstance) {
+					this.currentAudioInstance.stop();
+					// 重置其他音频的播放状态
+					this.chatList.forEach(msg => {
+						if (msg.audioPath !== audioPath) {
+							msg.isPlaying = false;
+						}
+					});
+					this.currentAudioInstance = null;
+				}
+				
+				// 创建音频实例
+				const audioContext = uni.createInnerAudioContext();
+				audioContext.src = audioPath;
+				
+				// 播放音频
+				audioContext.play();
+				this.currentAudioInstance = audioContext;
+				
+				// 标记当前音频为播放状态
+				this.chatList.forEach(msg => {
+					if (msg.audioPath === audioPath) {
+						msg.isPlaying = true;
+					} else {
+						msg.isPlaying = false;
+					}
+				});
+				
+				// 监听音频播放结束
+				audioContext.onEnded(() => {
+					this.currentAudioInstance = null;
+					this.chatList.forEach(msg => {
+						if (msg.audioPath === audioPath) {
+							msg.isPlaying = false;
+						}
+					});
+				});
+				
+				// 监听音频错误
+				audioContext.onError((err) => {
+					console.error('音频播放失败:', err);
+					this.currentAudioInstance = null;
+					this.chatList.forEach(msg => {
+						if (msg.audioPath === audioPath) {
+							msg.isPlaying = false;
+						}
+					});
+					uni.showToast({ title: '音频播放失败', icon: 'none' });
+				});
 			}
 		}
 	}
@@ -800,10 +1050,47 @@
 	  box-shadow: 0px 0px 20px -10px #000;
 	}
 	
-	.input-box image{
-		width: 20px;
-		margin:0 7px 0 7px;
-	}
+	.mic-btn {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			margin: 0 7px 0 7px;
+			cursor: pointer;
+		}
+		
+		.mic-btn image {
+			width: 20px;
+			height: auto;
+		}
+		
+		.stop-recording {
+			width: 20px;
+			height: 20px;
+			background-color: #ff4d4f;
+			color: white;
+			border-radius: 50%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 16px;
+			font-weight: bold;
+		}
+		
+		.mic-btn.recording {
+			animation: pulse 1s infinite;
+		}
+		
+		@keyframes pulse {
+			0% {
+				transform: scale(1);
+			}
+			50% {
+				transform: scale(1.1);
+			}
+			100% {
+				transform: scale(1);
+			}
+		}
 	
 	.input-box input {
 	  flex: 1;
@@ -917,24 +1204,98 @@
 	}
 	
 	/* 加载动画样式 */
-	.loading {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 100%;
-	}
-	.loading .dot {
-		width: 10rpx;
-		height: 10rpx;
-		border-radius: 50%;
-		background-color: #666;
-		margin: 0 4rpx;
-		animation: bounce 1.4s infinite ease-in-out both;
-	}
-	.loading .dot:nth-child(1) { animation-delay: -0.32s; }
-	.loading .dot:nth-child(2) { animation-delay: -0.16s; }
-	@keyframes bounce {
-		0%, 80%, 100% { transform: scale(0); }
-		40% { transform: scale(1); }
-	}
+		.loading {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			height: 100%;
+		}
+		.loading .dot {
+			width: 10rpx;
+			height: 10rpx;
+			border-radius: 50%;
+			background-color: #666;
+			margin: 0 4rpx;
+			animation: bounce 1.4s infinite ease-in-out both;
+		}
+		.loading .dot:nth-child(1) { animation-delay: -0.32s; }
+		.loading .dot:nth-child(2) { animation-delay: -0.16s; }
+		@keyframes bounce {
+			0%, 80%, 100% { transform: scale(0); }
+			40% { transform: scale(1); }
+		}
+		
+		/* 音频消息样式 */
+		.audio-message {
+					background-color: #E6F7FF;
+					border: 1px solid #6FD0E0;
+					border-radius: 12px;
+					padding: 10px;
+					max-width: 80%;
+					display: flex;
+					align-items: center;
+					margin-right: 10px;
+				}
+				
+				.audio-wave {
+					display: flex;
+					align-items: center;
+					margin-right: 10px;
+				}
+				
+				.wave-bar {
+					width: 4px;
+					margin: 0 2px;
+					background-color: #6FD0E0;
+					border-radius: 2px;
+					height: 12px;
+				}
+				
+				/* 播放时的动态音波 */
+				.audio-wave .wave-bar {
+					animation: wave 1s infinite ease-in-out;
+				}
+				
+				/* 非播放时的音频信息布局 */
+				.audio-info-no-wave {
+					margin-left: 0;
+				}
+		
+		@keyframes wave {
+			0%, 100% { height: 8px; }
+			50% { height: 20px; }
+		}
+		
+		.audio-info {
+					flex: 1;
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+				}
+				
+				.audio-label {
+					font-size: 14px;
+					color: #24292e;
+					margin: 0;
+				}
+				
+				.audio-duration {
+					font-size: 12px;
+					color: #6a737d;
+					margin: 0;
+				}
+		
+		.play-btn {
+			background-color: #6FD0E0;
+			color: white;
+			border-radius: 12px;
+			padding: 4px 12px;
+			font-size: 12px;
+			cursor: pointer;
+			margin-left: 10px;
+		}
+		
+		.play-btn:hover {
+			background-color: #5FB8C8;
+		}
 </style>
