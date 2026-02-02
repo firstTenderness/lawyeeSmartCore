@@ -130,7 +130,7 @@
 					recorderManager: null, // 录音管理器
 					audioPath: '', // 录音文件路径
 					isPlaying: false, // 是否正在播放录音
-					currentAudioInstance: null // 当前播放的音频实例
+					currentAudioInstance: null ,// 当前播放的音频实例
 				};
 			},
 		onLoad() {
@@ -143,9 +143,6 @@
 			this.recorderManager = uni.getRecorderManager();
 			
 			// 监听录音开始事件
-			this.recorderManager.onStart(() => {
-				console.log('录音开始');
-			});
 			
 			// 监听录音错误事件
 			this.recorderManager.onError((res) => {
@@ -218,6 +215,30 @@
 					});
 				});
 			}
+			
+			// 检查是否有临时音频需要处理
+			const tempAudioPath = uni.getStorageSync('tempAudioPath');
+			const tempAudioDuration = uni.getStorageSync('tempAudioDuration');
+			if (tempAudioPath && tempAudioDuration) {
+					this.chatList.push({
+						type: 'user',
+						content: "方言理解",
+						richContent: tempQuestion
+					});
+				// 滚动到最新消息
+				this.$nextTick(() => {
+					uni.pageScrollTo({
+						scrollTop: 99999,
+						duration: 300
+					});
+				});
+				// 调用发送音频到API的方法
+				console.log(1);
+				this.sendAudioToApi(tempAudioPath, tempAudioDuration, true); // 标记为来自tools的音频
+				// 处理完成后清除临时存储
+				uni.removeStorageSync('tempAudioPath');
+				uni.removeStorageSync('tempAudioDuration');
+			}
 		},
 		methods: {
 			// 快速提问（点击猜你想问选项）
@@ -238,20 +259,18 @@
 				this.inputValue = question;
 				this.sendQuestion();
 			},
-					
-				// 发送问题到API
-			async sendQuestion() {
+			async sendQuestion(skipLoadingCheck = false) {
 				// 检查登录状态
 				if (!this.loginStatus) {
 					uni.showToast({
-					    title: '请先登录后再使用对话功能',
-					    icon: 'none',
-					    duration: 2000 // 让提示框显示2秒
-					  });
-					  // 延迟2秒后再跳转，确保用户能看到提示
-					  setTimeout(() => {
-					    uni.switchTab({ url: '/pages/my/my' });
-					  }, 2000);
+						title: '请先登录后再使用对话功能',
+						icon: 'none',
+						duration: 2000 // 让提示框显示2秒
+					});
+					// 延迟2秒后再跳转，确保用户能看到提示
+					setTimeout(() => {
+						uni.switchTab({ url: '/pages/my/my' });
+					}, 2000);
 					return;
 				}
 				const question = this.inputValue.trim();
@@ -260,17 +279,21 @@
 					return;
 				}
 				
-				if (this.isLoading) return;
+				if (this.isLoading && !skipLoadingCheck) return;
+				
 				
 				// 1. 添加用户消息到聊天列表
-				this.chatList.push({
-					type: 'user',
-					content: question,
-					richContent: question
-				});
+				if (!skipLoadingCheck) { 
+					this.chatList.push({
+						type: 'user',
+						content: question,
+						richContent: question
+					});
+				}
+				
 				this.inputValue = "";
-				this.btnStyle[0]="66px"
-				this.btnStyle[1]="0.6"
+				this.btnStyle[0]="66px";
+				this.btnStyle[1]="0.6";
 				this.isLoading = true;
 				
 				// 2. 添加AI加载中消息
@@ -313,6 +336,8 @@
 						data: reqData
 					});
 					
+					
+					console.log(res);
 					
 					// 处理API响应
 					if (res.statusCode === 200) {
@@ -407,7 +432,9 @@
 						});
 					});
 				}
-			},
+			},		
+				// 发送问题到API
+			
 			// 使用marked库实现业内标准的Markdown转换
 			convertMarkdownToHtml(markdown) {
 				if (!markdown) return '';
@@ -574,103 +601,97 @@
 			},
 			// 上传图片到API
 			async uploadImage(imagePath) {
-				if (!this.loginStatus) {
-					uni.showToast({
-						title: '请先登录后再使用图片上传功能',
-						icon: 'none',
-						duration: 2000
-					});
-					setTimeout(() => {
-						uni.switchTab({ url: '/pages/my/my' });
-					}, 2000);
-					return;
-				}
-				
-				this.btnStyle[0]="66px"
-				this.btnStyle[1]="0.6"
-				this.isLoading = true;
-				
-				// 添加用户消息：扫描文件
-				this.chatList.push({
-					type: 'user',
-					content: '扫描文件',
-					richContent: '扫描文件'
-				});
-				
-				// 添加AI加载中消息
-				this.chatList.push({
-					type: 'ai',
-					content: '',
-					loading: true
-				});
-				const loadingMsgIndex = this.chatList.length;
-				
-				// 滚动到最新消息
-				this.$nextTick(() => {
-					uni.pageScrollTo({
-						scrollTop: 99999,
-						duration: 300
-					});
-				});
-				
-				try {
-					// 直接使用uni.uploadFile上传图片
-					const uploadRes = await uni.uploadFile({
-						url: API.chat.uploadImage,
-						filePath: imagePath,
-						name: 'images',
-						formData: {
-							text: '总结，简单的回复图片内容，发现漏洞点及时指出给用户',
-							stream: "false"
-						}
-					});
-					
-					if (uploadRes.statusCode === 200) {
-						const resultData = JSON.parse(uploadRes.data);
-						if (resultData.code === 0) {
-							// 音频上传成功
-							const successMsg = this.convertMarkdownToHtml('音频上传成功，正在分析内容...');
-							this.$set(this.chatList, loadingMsgIndex - 1, {
-								type: 'ai',
-								content: '音频上传成功，正在分析内容...',
-								richContent: successMsg,
-								loading: false
+							if (!this.loginStatus) {
+								uni.showToast({
+									title: '请先登录后再使用图片上传功能',
+									icon: 'none',
+									duration: 2000
+								});
+								setTimeout(() => {
+									uni.switchTab({ url: '/pages/my/my' });
+								}, 2000);
+								return;
+							}
+							
+							this.btnStyle[0]="66px"
+							this.btnStyle[1]="0.6"
+							this.isLoading = true;
+							
+							// 添加用户消息：扫描文件
+							this.chatList.push({
+								type: 'user',
+								content: '扫描文件',
+								richContent: '扫描文件'
 							});
-						} else {
-							const errorMsg = this.convertMarkdownToHtml('音频上传失败：' + resultData.message);
-							this.$set(this.chatList, loadingMsgIndex - 1, {
+							
+							// 添加AI加载中消息
+							this.chatList.push({
 								type: 'ai',
-								content: '音频上传失败：' + resultData.message,
-								richContent: errorMsg,
-								loading: false
+								content: '',
+								loading: true
 							});
-						}
-					} else {
-						throw new Error(`Upload Error ${uploadRes.statusCode}`);
-					}
-				} catch (error) {
-					console.error('上传失败:', error);
-					const errorMsg = this.convertMarkdownToHtml(`上传失败，请稍后再试（错误：${error.message}）`);
-					this.$set(this.chatList, loadingMsgIndex - 1, {
-						type: 'ai',
-						content: `上传失败，请稍后再试（错误：${error.message}）`,
-						richContent: errorMsg,
-						loading: false
-					});
-				} finally {
-					this.btnStyle[0]="46px"
-					this.btnStyle[1]="1"
-					this.isLoading = false;
-					
-					// 再次滚动到最新消息
-					this.$nextTick(() => {
-						uni.pageScrollTo({
-							scrollTop: 99999,
-							duration: 300
-						});
-					});
-				}
-			},
+							const loadingMsgIndex = this.chatList.length;
+							
+							// 滚动到最新消息
+							this.$nextTick(() => {
+								uni.pageScrollTo({
+									scrollTop: 99999,
+									duration: 300
+								});
+							});
+							
+							try {
+								// 直接使用uni.uploadFile上传图片
+								const uploadRes = await uni.uploadFile({
+									url: API.chat.uploadImage,
+									filePath: imagePath,
+									name: 'images',
+									formData: {
+										text: '总结，简单的回复图片内容，发现漏洞点及时指出给用户',
+										stream: "false"
+									}
+								});
+								
+								if (uploadRes.statusCode === 200) {
+									const resultData = JSON.parse(uploadRes.data);
+									if (resultData.response) {
+										// 使用simulateStreamOutput方法实现流式输出
+										this.simulateStreamOutput(loadingMsgIndex - 1, resultData.response);
+									} else {
+										const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
+										this.$set(this.chatList, loadingMsgIndex - 1, {
+											type: 'ai',
+											content: '请求失败，无响应数据',
+											richContent: errorMsg,
+											loading: false
+										});
+									}
+								} else {
+									throw new Error(`Upload Error ${uploadRes.statusCode}`);
+								}
+							} catch (error) {
+								console.error('上传失败:', error);
+								const errorMsg = this.convertMarkdownToHtml(`上传失败，请稍后再试（错误：${error.message}）`);
+								this.$set(this.chatList, loadingMsgIndex - 1, {
+									type: 'ai',
+									content: `上传失败，请稍后再试（错误：${error.message}）`,
+									richContent: errorMsg,
+									loading: false
+								});
+							} finally {
+								this.btnStyle[0]="46px"
+								this.btnStyle[1]="1"
+								this.isLoading = false;
+								
+								// 再次滚动到最新消息
+								this.$nextTick(() => {
+									uni.pageScrollTo({
+										scrollTop: 99999,
+										duration: 300
+									});
+								});
+							}
+						},
 			// 切换录音状态
 			toggleRecording() {
 				if (!this.loginStatus) {
@@ -698,7 +719,7 @@
 					sampleRate: 16000, // 16kHz
 					numberOfChannels: 1, // 单声道
 					encodeBitRate: 96000, // 96kbps
-					format: 'wav',
+					format: 'wav', // 使用WAV格式
 					frameSize: 50
 				};
 				
@@ -713,7 +734,6 @@
 				
 				// 监听录音停止事件
 				this.recorderManager.onStop((res) => {
-					console.log('录音停止:', res);
 					if (res.tempFilePath) {
 						this.audioPath = res.tempFilePath;
 						const duration = Math.round(res.duration / 1000);
@@ -750,53 +770,95 @@
 				this.sendAudioToApi(audioPath, duration);
 			},
 			// 发送音频到API
-			async sendAudioToApi(audioPath, duration) {
+			async sendAudioToApi(audioPath, duration, isFromTools = false) {
 				this.isLoading = true;
 				
-				// 添加AI加载中消息
-				this.chatList.push({
-					type: 'ai',
-					content: '',
-					loading: true
-				});
+				// 直接处理音频识别，不显示加载消息
 				const loadingMsgIndex = this.chatList.length;
 				
 				try {
-					// 上传音频文件
+					// 上传音频文件到lscAgent服务进行识别
 					const uploadRes = await uni.uploadFile({
-						url: 'http://localhost:8080/audio/upload', // 使用新创建的音频上传接口
+						url: API.chat.audio, // 使用音频识别接口
 						filePath: audioPath,
-						name: 'audio',
-						formData: {
-							text: '请分析这段语音内容，提供法律建议'
-						}
+						name: 'audio'
 					});
 					
+					console.log(uploadRes);
 					if (uploadRes.statusCode === 200) {
 						const resultData = JSON.parse(uploadRes.data);
-						if (resultData.response) {
-							// 使用simulateStreamOutput方法实现流式输出
-							this.simulateStreamOutput(loadingMsgIndex - 1, resultData.response);
+						if (resultData.success) {
+							// 音频识别成功
+							const recognizedText = resultData.text;
+							
+							if (isFromTools) {
+								// 如果是来自tools的音频，显示识别结果
+								this.chatList.push({
+									type: 'ai',
+									content: '音频识别结果：' + recognizedText,
+									richContent: '音频识别结果：' + recognizedText
+								});
+								
+								// 滚动到最新消息
+								this.$nextTick(() => {
+									uni.pageScrollTo({
+										scrollTop: 99999,
+										duration: 300
+									});
+								});
+								
+								// 延迟一下，让用户看到识别结果
+								await new Promise(resolve => setTimeout(resolve, 500));
+								
+								// 如果是来自tools的音频，不发送给智能体
+								this.isLoading = false;
+							} else {
+								// 只有当音频不是来自tools时，才将识别结果发送给智能体
+								// 重置isLoading状态，以便sendQuestion方法正常执行
+								this.isLoading = false;
+								
+								// 将识别结果作为用户问题发送给智能体
+								this.inputValue = recognizedText;
+								await this.sendQuestion(true); // 传入true跳过loading检查
+							}
 						} else {
-							const errorMsg = this.convertMarkdownToHtml('请求失败，无响应数据');
-							this.$set(this.chatList, loadingMsgIndex - 1, {
+							// 音频识别失败
+							const errorMsg = '音频识别失败：' + resultData.message;
+							this.chatList.push({
 								type: 'ai',
-								content: '请求失败，无响应数据',
-								richContent: errorMsg,
-								loading: false
+								content: errorMsg,
+								richContent: errorMsg
 							});
+							
+							// 滚动到最新消息
+							this.$nextTick(() => {
+								uni.pageScrollTo({
+									scrollTop: 99999,
+									duration: 300
+								});
+							});
+							
+							// 重置isLoading状态
+							this.isLoading = false;
 						}
 					} else {
 						throw new Error(`Upload Error ${uploadRes.statusCode}`);
 					}
 				} catch (error) {
-					console.error('音频上传失败:', error);
-					const errorMsg = this.convertMarkdownToHtml(`音频处理失败，请稍后再试（错误：${error.message}）`);
-					this.$set(this.chatList, loadingMsgIndex - 1, {
+					console.error('音频处理失败:', error);
+					const errorMsg = `音频处理失败，请稍后再试（错误：${error.message}）`;
+					this.chatList.push({
 						type: 'ai',
-						content: `音频处理失败，请稍后再试（错误：${error.message}）`,
-						richContent: errorMsg,
-						loading: false
+						content: errorMsg,
+						richContent: errorMsg
+					});
+					
+					// 滚动到最新消息
+					this.$nextTick(() => {
+						uni.pageScrollTo({
+							scrollTop: 99999,
+							duration: 300
+						});
 					});
 				} finally {
 					this.isLoading = false;

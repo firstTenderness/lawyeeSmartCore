@@ -36,10 +36,11 @@
 			
 			<view class="dialect" id="dia" :style="{'--d':diaStyle.display}">
 				<view class="dialect-box">
-					<view class="content">
-						<image src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/2-1.png" mode="widthFix"></image>
+					<view class="content mic-btn" @click="toggleRecording" :class="{ 'recording': isRecording }">
+						<image v-if="!isRecording" src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/tools/2-1.png" mode="widthFix"></image>
+						<view v-else class="stop-recording">X</view>
 						<view class="title">
-							语音输入
+							{{!isRecording ? '语音输入' : '停止录音'}}
 						</view>
 					</view>
 					<view class="exit"  @click="hideModaldia">
@@ -130,8 +131,12 @@
 				},
 				diaStyle:{
 					display:"none"
-				}
-				
+				},
+				// 录音相关
+				isRecording: false, // 是否正在录音
+				recorderManager: null, // 录音管理器
+				audioPath: '', // 录音文件路径
+				isLoading: false // 是否正在加载
 			};
 		},
 		methods: {
@@ -161,13 +166,13 @@
 			hideModalCon(){
 				this.comStyle.opacity=0
 				this.comStyle.zIndex=-50
-								
+							
 				this.conStyle.display="none"
 			},
 			hideModaldia(){
 				this.comStyle.opacity=0
 				this.comStyle.zIndex=-50
-								
+							
 				this.diaStyle.display="none"
 			},
 			conPlay(index){
@@ -223,7 +228,93 @@
 					});
 				}
 				this.hideModalCon()
+			},
+			// 切换录音状态
+			toggleRecording() {
+				// 检查登录状态
+				const loginStatus = uni.getStorageSync('userInfo');
+				if (!loginStatus.islogin) {
+					uni.showToast({ 
+					    title: '请先登录后再使用录音功能', 
+					    icon: 'none' 
+					});
+					return;
+				}
+				
+				if (this.isRecording) {
+					this.stopRecording();
+				} else {
+					this.startRecording();
+				}
+			},
+			// 开始录音
+			startRecording() {
+				const options = {
+					duration: 60000, // 最长录音时间60秒
+					sampleRate: 16000, // 16kHz
+					numberOfChannels: 1, // 单声道
+					encodeBitRate: 96000, // 96kbps
+					format: 'wav', // 使用WAV格式
+					frameSize: 50
+				};
+				
+				this.recorderManager.start(options);
+				this.isRecording = true;
+				uni.showToast({ title: '开始录音', icon: 'none' });
+			},
+			// 停止录音
+			stopRecording() {
+				this.recorderManager.stop();
+				this.isRecording = false;
+				
+				// 监听录音停止事件
+				this.recorderManager.onStop((res) => {
+					if (res.tempFilePath) {
+						this.audioPath = res.tempFilePath;
+						const duration = Math.round(res.duration / 1000);
+						this.sendAudioMessage(res.tempFilePath, duration);
+					} else {
+						uni.showToast({ title: '录音失败', icon: 'none' });
+					}
+				});
+			},
+			// 发送音频消息
+			sendAudioMessage(audioPath, duration) {
+				// 关闭方言助手弹窗
+				this.hideModaldia();
+				
+				
+				
+				// 延迟一下，确保页面跳转完成
+				
+					// 存储音频路径到全局存储
+				uni.setStorageSync('tempAudioPath', audioPath);
+				uni.setStorageSync('tempAudioDuration', duration);
+				
+				// 通知home页面处理音频
+				uni.$emit('handleAudio', { audioPath, duration });
+				// 跳转到home页面
+				uni.switchTab({
+					url: '/pages/home/home'
+				});
 			}
+		},
+		// 生命周期钩子
+		onLoad() {
+			// 初始化录音管理器
+			this.recorderManager = uni.getRecorderManager();
+			
+			// 监听录音开始事件
+			this.recorderManager.onStart(() => {
+				console.log('开始录音');
+			});
+			
+			// 监听录音错误事件
+			this.recorderManager.onError((res) => {
+				console.error('录音错误:', res);
+				this.isRecording = false;
+				uni.showToast({ title: '录音失败', icon: 'none' });
+			});
 		}
 	}
 	
@@ -453,6 +544,36 @@
 				}
 			}
 			
+			// 录音相关样式
+			.mic-btn {
+				position: relative;
+				
+				.stop-recording {
+					width: 102px;
+					height: 102px;
+					background-color: #FF4757;
+					border-radius: 50%;
+					display: flex;
+					justify-content: center;
+					align-items: center;
+					font-size: 40px;
+					font-weight: bold;
+					color: white;
+					animation: pulse 1.5s infinite;
+				}
+				
+				@keyframes pulse {
+					0% {
+						box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7);
+					}
+					70% {
+						box-shadow: 0 0 0 10px rgba(255, 71, 87, 0);
+					}
+					100% {
+						box-shadow: 0 0 0 0 rgba(255, 71, 87, 0);
+					}
+				}
+			}
 		}
 	}
 	

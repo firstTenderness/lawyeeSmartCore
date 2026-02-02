@@ -19,16 +19,45 @@
 			<view class="evidence_list" v-if="evidenceList.length > 0">
 				<view class="list_title">我的证据</view>
 				<view class="evidence_item" v-for="(evidence, index) in evidenceList" :key="index">
-					<image :src="evidence.evidenceUrl" mode="aspectFit" class="evidence_image" @click="previewImage(evidence.evidenceUrl)"/>
-					<view class="evidence_info">
-						<view class="evidence_name">{{generateEvidenceDescription(evidence)}}</view>
-						<view class="evidence_type">{{getEvidenceTypeText(evidence.evidenceType)}}</view>
-						<view class="evidence_time">{{formatTime(evidence.createTime)}}</view>
+				<!-- 图片类型显示图片 -->
+				<image v-if="evidence.evidenceType === 'photo' || evidence.evidenceType === 'image'" :src="evidence.evidenceUrl" mode="aspectFit" class="evidence_image" @click="previewImage(evidence.evidenceUrl)"/>
+				<!-- 音频类型显示音频播放器 -->
+				<view v-else-if="evidence.evidenceType === 'audio'" class="evidence_audio">
+					<view class="audio_info">
+						<view class="audio_icon">🎵</view>
+						<view class="audio_name">{{generateEvidenceDescription(evidence)}}</view>
 					</view>
-					<view class="evidence_actions">
-						<view class="delete_btn" @click="showDeleteConfirm(evidence)">删除</view>
+					<view class="audio_controls">
+						<view class="audio_skip" @click="skipAudio(evidence.evidenceUrl, -5)">-5s</view>
+						<view class="audio_play" @click="playAudio(evidence.evidenceUrl)">
+							{{playingAudio === evidence.evidenceUrl ? '暂停' : '播放'}}
+						</view>
+						<view class="audio_skip" @click="skipAudio(evidence.evidenceUrl, 5)">+5s</view>
+					</view>
+					<!-- 音频进度条 -->
+					<view v-if="playingAudio === evidence.evidenceUrl" class="audio_progress">
+						<view class="progress_bar" @click="seekAudio(evidence.evidenceUrl, $event)">
+							<view class="progress_played" :style="{ width: (audioCurrentTime / audioDuration * 100) + '%' }"></view>
+						</view>
+						<view class="progress_time">
+						{{formatAudioTime(audioCurrentTime)}} / {{formatAudioTime(audioDuration)}}
+					</view>
 					</view>
 				</view>
+				<!-- 其他类型显示默认图标 -->
+				<view v-else class="evidence_default">
+					<view class="default_icon">📄</view>
+					<view class="default_name">{{generateEvidenceDescription(evidence)}}</view>
+				</view>
+				<view class="evidence_info">
+					<view v-if="evidence.evidenceType !== 'audio'" class="evidence_name">{{generateEvidenceDescription(evidence)}}</view>
+					<view class="evidence_type">{{getEvidenceTypeText(evidence.evidenceType)}}</view>
+					<view class="evidence_time">{{formatTime(evidence.createTime)}}</view>
+				</view>
+				<view class="evidence_actions">
+					<view class="delete_btn" @click="showDeleteConfirm(evidence)">删除</view>
+				</view>
+			</view>
 			</view>
 			
 			<!-- 空状态 -->
@@ -85,7 +114,11 @@ export default {
 					src: "https://lsc-program.oss-cn-beijing.aliyuncs.com/static/evidence/1-4.png",
 					str: "本地图片"
 				},
-			]
+			],
+			playingAudio: '', // 当前正在播放的音频URL
+			currentAudioInstance: null, // 当前音频实例
+			audioDuration: 0, // 音频总时长
+			audioCurrentTime: 0 // 音频当前播放时间
 		};
 	},
 	methods: {
@@ -113,7 +146,14 @@ export default {
 				});
 			} else if (index == 1) {
 				// 音频
-				uni.showToast({ title: '功能开发中', icon: 'none' });
+				uni.chooseMedia({
+					mediaType: ['audio'],
+					success: (res) => {
+						const tempFilePath = res.tempFiles[0].tempFilePath;
+						// 上传证据
+						this.uploadEvidence(tempFilePath, userId, 'audio');
+					}
+				});
 			} else if (index == 2) {
 				// 文档
 				uni.showToast({ title: '功能开发中', icon: 'none' });
@@ -173,40 +213,48 @@ export default {
 			return description;
 		},
 		// 上传证据到后端
-		async uploadEvidence(filePath, userId, evidenceType) {
-			uni.showLoading({ title: '上传中...' });
+			async uploadEvidence(filePath, userId, evidenceType) {
+				uni.showLoading({ title: '上传中...' });
 
-			try {
-				// 首先上传图片给智能体，获取图片名称
-				const uploadResult = await uni.uploadFile({
-					url: API.chat.uploadImage,
-					filePath: filePath,
-					name: 'images',
-					formData: {
-						text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
-						stream: "false"
-					}
-				});
-				
-				// 提取AI生成的图片名称
-				let originalName = '';
-				if (uploadResult.statusCode === 200) {
-					const resultData = JSON.parse(uploadResult.data);
-					if (resultData.response) {
-						// 从AI响应中提取图片名称
-						originalName = resultData.response.trim();
-						// 限制长度为20个字
-						if (originalName.length > 20) {
-							originalName = originalName.substring(0, 20);
+				try {
+					// 从文件路径中提取后缀名
+					const lastDotIndex = filePath.lastIndexOf('.');
+					const fileExtension = lastDotIndex > -1 ? filePath.substring(lastDotIndex) : '';
+					
+					// 首先上传图片给智能体，获取图片名称
+					const uploadResult = await uni.uploadFile({
+						url: API.chat.uploadImage,
+						filePath: filePath,
+						name: 'images',
+						formData: {
+							text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
+							stream: "false"
+						}
+					});
+					
+					// 提取AI生成的图片名称
+					let originalName = '';
+					if (uploadResult.statusCode === 200) {
+						const resultData = JSON.parse(uploadResult.data);
+						if (resultData.response) {
+							// 从AI响应中提取图片名称
+							originalName = resultData.response.trim();
+							// 限制长度为20个字
+							if (originalName.length > 20) {
+								originalName = originalName.substring(0, 20);
+							}
+							// 添加文件后缀名
+							if (fileExtension && !originalName.includes('.')) {
+								originalName += fileExtension;
+							}
+						} else {
+							// 如果AI没有生成名称，使用默认名称
+							originalName = '证据_' + Date.now() + fileExtension;
 						}
 					} else {
-						// 如果AI没有生成名称，使用默认名称
-						originalName = '证据_' + Date.now();
+						// 如果上传失败，使用默认名称
+						originalName = '证据_' + Date.now() + fileExtension;
 					}
-				} else {
-					// 如果上传失败，使用默认名称
-					originalName = '证据_' + Date.now();
-				}
 
 				// 然后上传证据到后端，使用AI生成的名称
 				const evidenceUploadResult = await uni.uploadFile({
@@ -236,8 +284,138 @@ export default {
 				uni.showToast({ title: '上传失败，请重试', icon: 'none' });
 			} finally {
 				uni.hideLoading();
-			}
-		},
+				}
+			},
+			// 格式化时间（秒）为 mm:ss 格式
+			formatAudioTime(seconds) {
+				if (typeof seconds !== 'number' || isNaN(seconds)) {
+					return '00:00';
+				}
+				const mins = Math.floor(seconds / 60);
+				const secs = Math.floor(seconds % 60);
+				return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+			},
+			// 播放音频
+			playAudio(audioUrl) {
+				if (this.currentAudioInstance && this.currentAudioInstance.src === audioUrl) {
+					// 如果是当前正在播放的音频，暂停它
+					this.currentAudioInstance.stop();
+					this.currentAudioInstance = null;
+					this.playingAudio = '';
+					this.audioDuration = 0;
+					this.audioCurrentTime = 0;
+				} else {
+					// 停止当前正在播放的音频
+					if (this.currentAudioInstance) {
+						this.currentAudioInstance.stop();
+						this.currentAudioInstance = null;
+					}
+					
+					// 播放新音频
+					const audioContext = uni.createInnerAudioContext();
+					audioContext.src = audioUrl;
+					audioContext.play();
+					this.currentAudioInstance = audioContext;
+					this.playingAudio = audioUrl;
+					this.audioDuration = 0;
+					this.audioCurrentTime = 0;
+					
+					// 监听音频元数据加载完成
+					audioContext.onCanplay(() => {
+						this.audioDuration = audioContext.duration || 0;
+					});
+					
+					// 监听音频播放进度
+					audioContext.onTimeUpdate(() => {
+						this.audioCurrentTime = audioContext.currentTime || 0;
+					});
+					
+					// 监听音频播放结束
+					audioContext.onEnded(() => {
+						this.playingAudio = '';
+						this.currentAudioInstance = null;
+						this.audioDuration = 0;
+						this.audioCurrentTime = 0;
+					});
+					
+					// 监听音频播放错误
+					audioContext.onError((err) => {
+						console.error('音频播放失败:', err);
+						this.playingAudio = '';
+						this.currentAudioInstance = null;
+						this.audioDuration = 0;
+						this.audioCurrentTime = 0;
+					});
+				}
+			},
+			// 控制音频进度
+			seekAudio(audioUrl, event) {
+				if (this.currentAudioInstance && this.currentAudioInstance.src === audioUrl && this.audioDuration > 0) {
+					// 小程序兼容的方式获取点击位置
+					let percent = 0;
+					
+					if (event.detail && event.detail.x) {
+						// 小程序环境
+						// 简化处理：对于短音频，使用更直接的位置判断
+						if (this.audioDuration <= 5) {
+							// 对于短音频（<=5秒），使用更精确的位置判断
+							if (event.detail.x < 20) {
+								// 点击进度条最开始的位置
+								percent = 0;
+							} else if (event.detail.x > event.currentTarget.offsetWidth - 20) {
+								// 点击进度条最末尾的位置
+								percent = 1;
+							} else {
+								// 计算中间位置
+								const progressBarWidth = event.currentTarget.offsetWidth || 200;
+								percent = event.detail.x / progressBarWidth;
+							}
+						} else {
+							// 对于长音频，使用正常计算
+							const progressBarWidth = event.currentTarget.offsetWidth || 200;
+							percent = Math.min(1, event.detail.x / progressBarWidth);
+						}
+					} else {
+						// Web环境
+						const progressBar = event.currentTarget;
+						const rect = progressBar.getBoundingClientRect();
+						const clickX = event.clientX - rect.left;
+						const rectWidth = rect.width;
+						percent = Math.max(0, Math.min(1, clickX / rectWidth));
+					}
+					
+					// 确保百分比在有效范围内
+					percent = Math.max(0, Math.min(1, percent));
+					
+					// 计算目标时间
+					let targetTime;
+					if (percent === 0) {
+						// 点击最开始位置，确保从0秒开始
+						targetTime = 0;
+					} else {
+						// 计算正常的目标时间
+						targetTime = Number((percent * this.audioDuration).toFixed(2));
+					}
+					
+					// 设置音频播放位置
+					this.currentAudioInstance.seek(targetTime);
+					// 立即更新audioCurrentTime，提供更即时的反馈
+					this.audioCurrentTime = targetTime;
+				}
+			},
+			// 跳过音频
+			skipAudio(audioUrl, seconds) {
+				if (this.currentAudioInstance && this.currentAudioInstance.src === audioUrl && this.audioDuration > 0) {
+					// 计算新的播放位置
+					let newTime = this.audioCurrentTime + seconds;
+					// 确保新位置在有效范围内
+					newTime = Math.max(0, Math.min(newTime, this.audioDuration));
+					// 设置音频播放位置
+					this.currentAudioInstance.seek(newTime);
+					// 立即更新audioCurrentTime，提供更即时的反馈
+					this.audioCurrentTime = newTime;
+				}
+			},
 		// 获取证据列表
 		async getEvidenceList() {
 			const userInfo = uni.getStorageSync('userInfo');
@@ -487,7 +665,132 @@ export default {
 				object-fit: contain;
 				background-color: #f5f5f5;
 				cursor: pointer;
-			}
+				}
+			
+			/* 音频播放器样式 */
+			.evidence_audio{
+				width: 100%;
+				min-height: 120px;
+				border-radius: 8px;
+				background-color: #f5f5f5;
+				display: flex;
+				flex-direction: column;
+				padding: 15px;
+				box-sizing: border-box;
+				gap: 10px;
+				}
+			
+			.audio_info{
+				display: flex;
+				align-items: center;
+				justify-content: flex-start;
+				gap: 12px;
+				}
+			
+			.audio_controls{
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 10px;
+				}
+			
+			.audio_icon{
+				font-size: 20px;
+				}
+			
+			.audio_name{
+				flex: 1;
+				min-width: 0;
+				font-size: 14px;
+				color: #333;
+				word-break: break-all;
+				line-height: 1.4;
+				}
+			
+			.audio_controls{
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				}
+			
+			.audio_skip{
+				background-color: #f0f0f0;
+				color: #333;
+				padding: 6px 12px;
+				border-radius: 16px;
+				font-size: 12px;
+				cursor: pointer;
+				white-space: nowrap;
+				border: 1px solid #e0e0e0;
+				}
+			
+			.audio_skip:hover{
+				background-color: #e8e8e8;
+				}
+			
+			.audio_play{
+				background-color: #1890ff;
+				color: white;
+				padding: 8px 16px;
+				border-radius: 20px;
+				font-size: 14px;
+				cursor: pointer;
+				white-space: nowrap;
+				}
+			
+			/* 音频进度条样式 */
+			.audio_progress{
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				width: 100%;
+				}
+			
+			.progress_bar{
+				height: 6px;
+				background-color: #e8e8e8;
+				border-radius: 3px;
+				overflow: hidden;
+				cursor: pointer;
+				width: 100%;
+				}
+			
+			.progress_played{
+				height: 100%;
+				background-color: #1890ff;
+				border-radius: 3px;
+				transition: width 0.1s linear;
+				}
+			
+			.progress_time{
+				font-size: 12px;
+				color: #666;
+				text-align: right;
+				}
+			
+			/* 默认文件样式 */
+			.evidence_default{
+				width: 100%;
+				height: 100px;
+				border-radius: 8px;
+				background-color: #f5f5f5;
+				display: flex;
+				align-items: center;
+				padding: 0 20px;
+				box-sizing: border-box;
+				}
+			
+			.default_icon{
+				font-size: 32px;
+				margin-right: 20px;
+				}
+			
+			.default_name{
+				flex: 1;
+				font-size: 14px;
+				color: #333;
+				word-break: break-all;
+				}
 		
 		.evidence_info{
 			display: flex;
