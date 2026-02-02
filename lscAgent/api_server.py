@@ -10,6 +10,7 @@ import uvicorn
 import base64
 from src.core.llm import chat_with_llm, chat_with_image
 from src.knowledge_base.legal_knowledge_base import LegalKnowledgeBase
+from src.audio_model.audioController import AudioController
 
 app = FastAPI(
     title="法律文献知识库API",
@@ -18,6 +19,7 @@ app = FastAPI(
 )
 
 knowledge_base = LegalKnowledgeBase()
+audio_controller = AudioController()
 
 # 请求和响应模型
 class ChatRequest(BaseModel):
@@ -52,16 +54,6 @@ class KnowledgeBaseStats(BaseModel):
     document_count: int
     cached_sections: int
     documents_dir: str
-
-# API端点
-@app.get("/health", summary="健康检查")
-def health_check():
-    """检查API服务是否正常运行"""
-    return {
-        "status": "healthy",
-        "service": "lscAgent 法律文献知识库服务",
-        "version": "1.0.0"
-    }
 
 @app.post("/chat", summary="对话接口")
 def chat(request: ChatRequest):
@@ -213,6 +205,36 @@ async def chat_with_image_upload(
             }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"图片上传对话处理失败: {str(e)}")
+
+@app.post("/audio/recognize", summary="音频识别接口")
+async def recognize_audio(
+    audio: UploadFile = File(...)
+):
+    """
+    上传音频文件并进行语音识别
+    
+    Args:
+        audio: 音频文件
+    
+    Returns:
+        识别结果
+    """
+    try:
+        # 读取音频文件内容
+        audio_content = await audio.read()
+        
+        # 进行音频识别
+        result = audio_controller.recognize_audio(audio_content)
+        
+        if result["success"]:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result["message"])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"音频识别失败: {str(e)}")
+
+
+
 
 if __name__ == "__main__":
     import argparse

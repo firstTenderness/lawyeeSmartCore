@@ -18,4 +18,5 @@ dependencies = [
     "uvicorn>=0.40.0",
     "pillow>=12.1.0",
     "python-multipart>=0.0.21",
+    "xfyunsdkspeech==0.0.4"
 ]
