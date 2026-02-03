@@ -347,13 +347,13 @@
 	}	
 	
 	.card{
-		width: 347px;
-		height:123px;
+		width: 90%;
+		height:240rpx;
 		background-size: cover;
 		background-position: 100% -60px;
 		
 		
-		padding: 17px 0 0 0;
+		padding: 17rpx 0 0 0;
 		box-sizing: border-box;
 		
 		border-radius: 12px;
@@ -362,9 +362,9 @@
 	}
 	
 	.card .title{
-		font-size: 20px;
+		font-size: 36rpx;
 		margin-left: 56px;
-		margin-bottom: 10px;
+		margin-bottom: 20rpx;
 		
 		font-weight: 800;
 		
@@ -372,8 +372,8 @@
 	}
 	
 	.card .content{
-		font-size: 12px;
-		margin-left: 9px;
+		font-size: 26rpx;
+		margin-left: 20rpx;
 		
 		width: 160px;
 	}
@@ -396,46 +396,6 @@
 		box-shadow: 0px 0px 5px -3px #000;
 	}
 	
-	@media screen and (max-height: 580px) {
-		.card{
-			width: 284px;
-			height:100px;
-			background-size: cover;
-			background-position: 100% -60px;
-			padding: 10px 0 0 0;
-			box-sizing: border-box;
-			border-radius: 12px;
-			position: relative;
-		}
-		
-		.card .title{
-			font-size: 20px;
-			margin-left: 56px;
-			margin-bottom: 5px;
-			font-weight: 800;
-			color: #000;
-		}
-		
-		.card .content{
-			font-size: 12px;
-			margin-left: 9px;
-			width: 160px;
-		}
-		
-		.card .btn{
-			height: 20px;
-			width: 186px;
-			position: absolute;
-			bottom: 4px;
-			left: 50%;
-			transform: translateX(-50%);
-			font-size: 15px;
-			font-weight: 700;
-			line-height: 20px;
-			border-radius: 12px;
-			box-shadow: 0px 0px 5px -3px #000;
-		}
-	}
 	
 	
 	.components{

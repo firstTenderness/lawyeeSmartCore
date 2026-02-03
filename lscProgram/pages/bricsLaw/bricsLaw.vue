@@ -73,7 +73,7 @@ max-height: 100vh;
 .global-bg {
 padding-top: 5vh;
 min-height: 80vh;
-padding: 0.4rem 0.3rem;
+padding: 20rpx 18rpx;
 display: flex;
 flex-wrap: wrap;
 justify-content: center;
@@ -81,7 +81,7 @@ justify-content: center;
 .search-box,
 .hot-question,
 .function-grid {
-  margin-bottom: 0.3rem; // 你可以根据需要调整这个值
+  margin-bottom: 18rpx; // 你可以根据需要调整这个值
   // width: 100%; // 确保每个模块占满一行，避免flex自动分配宽度
 }
 
@@ -99,12 +99,12 @@ justify-content: center;
   box-sizing: border-box;
   input {
     flex: 1;
-    font-size: 16px;
+    font-size: 28rpx;
     color: #999;
   }
   
   image {
-    width: 20px;
+    width: 36rpx;
     height: auto;
   }
 }
@@ -112,16 +112,17 @@ justify-content: center;
 /* 高频问题 */
 .hot-question {
   
-  width: 324px;
-  height: 255px;
+  width: 96%;
+  // height: 578rpx;
+  margin-bottom: 28rpx;
   .section-title {
-    font-size: 16px;
+    font-size: 38rpx;
     font-weight: 700;
     color: #6FD0E0;
-    margin-bottom: 0.3rem;
+    margin-bottom: 30rpx;
   }
   .question-list {
-	  background-image: linear-gradient(180deg,#C9FAFF,#EEF7F8);
+	  background-image: linear-gradient(180deg,#C9FAFF,#dff6f8);
 	  padding:0 30px 0 30px;
 	  box-sizing: border-box;
 	  border-radius: 12px;
@@ -129,14 +130,14 @@ justify-content: center;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      height: 38px;
+      height: 100rpx;
       border-bottom: 1px solid #f0f0f0;
 	  
       &:last-child {
         border-bottom: none;
       }
       .question-text {
-        font-size: 14px;
+        font-size: 32rpx;
         color: #333;
         flex: 1;
       }
@@ -157,8 +158,8 @@ justify-content: center;
   .function-card {
     background: linear-gradient(135deg, #6FD0E0 0%, #A3E3F0 100%);
     border-radius:12px;
-	width: 154px;
-    height: 117px;
+	width: 348rpx;
+    height: 217rpx;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -170,28 +171,5 @@ justify-content: center;
   }
 }
 
-@media screen and (max-height: 580px) {
-	
-	.function-grid {
-		margin-top: -20px;
-	  display: grid;
-	  grid-template-columns: 1fr 1fr;
-	  gap: 0.3rem;
-	  .function-card {
-	    background: linear-gradient(135deg, #6FD0E0 0%, #A3E3F0 100%);
-	    border-radius:12px;
-		width: 134px;
-	    height: 97px;
-	    display: flex;
-	    align-items: center;
-	    justify-content: center;
-	    .card-text {
-	      font-size: 18px;
-	      color: #fff;
-	      font-weight: 600;
-	    }
-	  }
-	}
-	
-}
+
 </style>

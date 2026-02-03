@@ -151,7 +151,7 @@ class AudioController:
                     "message": "音频文件转换失败，无法识别"
                 }
             
-            # 初始化讯飞语音识别客户端
+        
             try:
                 client = IatClient(
                     app_id=os.getenv('APP_ID'),
@@ -160,7 +160,7 @@ class AudioController:
                     dwa="wpgs"
                 )
             except Exception as e:
-                print(f"初始化讯飞客户端失败: {e}")
+                
                 # 清理临时文件
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
