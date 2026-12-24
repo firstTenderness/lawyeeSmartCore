@@ -64,17 +64,21 @@
 				</view>
 		</view>
 	</view>
-	<view class="input-box">
+	<view class="input-box" :style="{ height: inputBoxHeight }">
 			<view class="mic-btn" @click="toggleRecording" :class="{ 'recording': isRecording }">
 				<image v-if="!isRecording" src="https://lsc-program.oss-cn-beijing.aliyuncs.com/static/home/Mic.png" mode="widthFix"></image>
 				<view v-else class="stop-recording">X</view>
 			</view>
-			<input 
-			  type="text" 
-			  placeholder="请输入你的法律问题..." 
-			  placeholder-class="input-placeholder"
-			  v-model="inputValue"
-			  @confirm="sendQuestion" 
+			<textarea
+				id="textarea"
+				placeholder="请输入你的法律问题..."
+				placeholder-class="input-placeholder"
+				v-model="inputValue"
+				@confirm="sendQuestion"
+				@input="handleInput"
+				@linechange="handleLineChange"
+				ref="textarea"
+				:auto-height="true"
 			/>
 			<view class="submit-btn" :style="{'--b' : btnStyle[0],'--o':btnStyle[1]}" @click="sendQuestion">
 				{{ isLoading ? '发送中...' : '发送' }}
@@ -131,6 +135,7 @@
 					audioPath: '', // 录音文件路径
 					isPlaying: false, // 是否正在播放录音
 					currentAudioInstance: null ,// 当前播放的音频实例
+					inputBoxHeight: '36px', // 输入框容器高度
 				};
 			},
 		onLoad() {
@@ -257,7 +262,7 @@
 					return;
 				}
 				this.inputValue = question;
-				this.sendQuestion();
+				this.sendQuestion(true);
 			},
 			async sendQuestion(skipLoadingCheck = false) {
 				// 检查登录状态
@@ -283,7 +288,8 @@
 				
 				
 				// 1. 添加用户消息到聊天列表
-				if (!skipLoadingCheck) { 
+				if (skipLoadingCheck) { 
+					console.log(111);
 					this.chatList.push({
 						type: 'user',
 						content: question,
@@ -873,75 +879,86 @@
 				}
 			},
 			// 播放/暂停音频
-			playAudio(audioPath) {
-				// 找到当前音频消息
-				const currentMsg = this.chatList.find(msg => msg.audioPath === audioPath);
-				if (!currentMsg) return;
-				
-				// 如果当前有音频在播放，且是同一个音频，则暂停
-				if (this.currentAudioInstance && this.currentAudioInstance.src === audioPath) {
-					if (currentMsg.isPlaying) {
-						// 暂停音频
-						this.currentAudioInstance.stop();
-						this.currentAudioInstance = null;
-						currentMsg.isPlaying = false;
-					}
-					return;
-				}
-				
-				// 停止当前正在播放的音频
-				if (this.currentAudioInstance) {
+		playAudio(audioPath) {
+			// 找到当前音频消息
+			const currentMsg = this.chatList.find(msg => msg.audioPath === audioPath);
+			if (!currentMsg) return;
+			
+			// 如果当前有音频在播放，且是同一个音频，则暂停
+			if (this.currentAudioInstance && this.currentAudioInstance.src === audioPath) {
+				if (currentMsg.isPlaying) {
+					// 暂停音频
 					this.currentAudioInstance.stop();
-					// 重置其他音频的播放状态
-					this.chatList.forEach(msg => {
-						if (msg.audioPath !== audioPath) {
-							msg.isPlaying = false;
-						}
-					});
 					this.currentAudioInstance = null;
+					currentMsg.isPlaying = false;
 				}
-				
-				// 创建音频实例
-				const audioContext = uni.createInnerAudioContext();
-				audioContext.src = audioPath;
-				
-				// 播放音频
-				audioContext.play();
-				this.currentAudioInstance = audioContext;
-				
-				// 标记当前音频为播放状态
+				return;
+			}
+			
+			// 停止当前正在播放的音频
+			if (this.currentAudioInstance) {
+				this.currentAudioInstance.stop();
+				// 重置其他音频的播放状态
 				this.chatList.forEach(msg => {
-					if (msg.audioPath === audioPath) {
-						msg.isPlaying = true;
-					} else {
+					if (msg.audioPath !== audioPath) {
 						msg.isPlaying = false;
 					}
 				});
-				
-				// 监听音频播放结束
-				audioContext.onEnded(() => {
-					this.currentAudioInstance = null;
-					this.chatList.forEach(msg => {
-						if (msg.audioPath === audioPath) {
-							msg.isPlaying = false;
-						}
-					});
-				});
-				
-				// 监听音频错误
-				audioContext.onError((err) => {
-					console.error('音频播放失败:', err);
-					this.currentAudioInstance = null;
-					this.chatList.forEach(msg => {
-						if (msg.audioPath === audioPath) {
-							msg.isPlaying = false;
-						}
-					});
-					uni.showToast({ title: '音频播放失败', icon: 'none' });
-				});
+				this.currentAudioInstance = null;
 			}
-		}
+			
+			// 创建音频实例
+			const audioContext = uni.createInnerAudioContext();
+			audioContext.src = audioPath;
+			
+			// 播放音频
+			audioContext.play();
+			this.currentAudioInstance = audioContext;
+			
+			// 标记当前音频为播放状态
+			this.chatList.forEach(msg => {
+				if (msg.audioPath === audioPath) {
+					msg.isPlaying = true;
+				} else {
+					msg.isPlaying = false;
+				}
+			});
+			
+			// 监听音频播放结束
+			audioContext.onEnded(() => {
+				this.currentAudioInstance = null;
+				this.chatList.forEach(msg => {
+					if (msg.audioPath === audioPath) {
+						msg.isPlaying = false;
+					}
+				});
+			});
+			
+			// 监听音频错误
+			audioContext.onError((err) => {
+				console.error('音频播放失败:', err);
+				this.currentAudioInstance = null;
+				this.chatList.forEach(msg => {
+					if (msg.audioPath === audioPath) {
+						msg.isPlaying = false;
+					}
+				});
+				uni.showToast({ title: '音频播放失败', icon: 'none' });
+			});
+		},
+		// 处理输入事件
+	handleInput() {
+		// textarea 使用 auto-height 自动调整高度
+	},
+	// 监听行数变化，更新容器高度
+	handleLineChange(e) {
+		const lineCount = e.detail.lineCount;
+		const lineHeight = 20;
+		const newHeight = lineCount * lineHeight;
+		this.inputBoxHeight = (newHeight + 16) + 'px';
 	}
+	}
+}
 </script>
 
 <style lang="scss" scoped>
@@ -1089,34 +1106,33 @@
 	
 	// 输入框
 	.input-box {
-	  position: fixed;
-	  bottom: 0;
-	  left: 0;
-	  right: 0;
-	  
-	  margin: 0 8px 6px 8px;
-	  padding: 15rpx 20rpx;
-	  
-	  background: #fff;
-	  display: flex;
-	  align-items: center;
-	  // gap: 15rpx;
-	  border-top: 1px solid #f0f8ff;
-	  border-radius: 12px;
-	  
-	  z-index: 999;
-	  box-sizing: border-box;
-	  
-	  height: 40px;
-	  // width: 360px;
-	  box-shadow: 0px 0px 20px -10px #000;
-	}
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+
+  margin: 0 8px 6px 8px;
+  padding: 8px;
+
+  background: #fff;
+  display: flex;
+  align-items: flex-end;
+  // gap: 15rpx;
+  border-top: 1px solid #f0f8ff;
+  border-radius: 12px;
+
+  z-index: 999;
+  box-sizing: border-box;
+
+  // width: 360px;
+  box-shadow: 0px 0px 20px -10px #000;
+}
 	
 	.mic-btn {
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			margin: 0 7px 0 7px;
+			margin: 0 7px;
 			cursor: pointer;
 		}
 		
@@ -1154,17 +1170,24 @@
 			}
 		}
 	
-	.input-box input {
-	  flex: 1;
-	  height: 80rpx;
-	  padding: 0 20rpx;
-	  // background: #ffffff;
-	  border-radius: 40rpx;
-	  font-size: 28rpx;
-	  color: #333;
-	  border: none;
-	  outline: none;
-	}
+	.input-box textarea {
+  flex: 1;
+  padding: 0 12px;
+  // background: #ffffff;
+  border-radius: 16rpx;
+  font-size: 14px;
+  color: #333;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  line-height: 20px;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  word-break: break-all;
+  white-space: pre-wrap;
+  box-sizing: border-box;
+}
 	// 输入框提示文字样式
 	.input-placeholder {
 	  color: #999;
@@ -1181,6 +1204,8 @@
 		font-size: 14px;
 		font-weight: 600;
 		border-radius: 40px;
+		margin-left: 10rpx;
+		margin-bottom: -5px;
 	}
 	
 	.chat{

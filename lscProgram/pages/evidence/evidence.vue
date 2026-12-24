@@ -227,7 +227,7 @@ export default {
 						filePath: filePath,
 						name: 'images',
 						formData: {
-							text: '请为这张证据图片取一个合适的名称，名称要简洁明了，能够反映图片内容，最多20个字',
+							text: '请为这张证据图片取一个合适的名称，名称简洁明了，能够反映图片内容，最多20个字，只需输出名称给我，不用包含任何多余内容',
 							stream: "false"
 						}
 					});
